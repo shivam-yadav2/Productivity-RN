@@ -6,6 +6,8 @@ import { formatCurrency } from '../../utils/currency';
 import { IconHelper } from '../ui/IconHelper';
 import { AnimatedBar } from '../ui/AnimatedBar';
 import { FadeSwap } from '../ui/FadeSwap';
+import { CashFlowCalendar } from './CashFlowCalendar';
+import { SpendingTrendsCard } from './SpendingTrendsCard';
 import { cn } from '../../utils/cn';
 
 type Period = 'today' | 'week' | 'month' | 'last_month' | 'year' | 'all';
@@ -127,6 +129,11 @@ export const FinanceAnalyticsView: React.FC = () => {
           </View>
         </View>
       </View>
+
+      {/* When money actually moves this month, and the patterns behind it. */}
+      <CashFlowCalendar />
+
+      <SpendingTrendsCard />
 
       {/* Spending By Category */}
       <View className="flex-col gap-3 p-5 bg-surface dark:bg-surface-dark border border-ink-200 dark:border-ink-800 rounded-lg">

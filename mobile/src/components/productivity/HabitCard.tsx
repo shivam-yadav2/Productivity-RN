@@ -1,5 +1,5 @@
-import React, { useMemo } from 'react';
-import { View, Text, Pressable, useColorScheme } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { View, Text, Pressable, TextInput, useColorScheme } from 'react-native';
 import Animated, { ZoomIn } from 'react-native-reanimated';
 import { Habit } from '../../types';
 import { habitRepository } from '../../database/repositories/habitRepo';
@@ -9,7 +9,7 @@ import { IconHelper } from '../ui/IconHelper';
 import { PressableScale } from '../ui/PressableScale';
 import { listItemEntering, listItemExiting, listItemLayout } from '../ui/listMotion';
 import { spring, useReducedMotion } from '../../utils/motion';
-import { Flame, Check, Edit2 } from 'lucide-react-native';
+import { Flame, Check, Edit2, MessageSquarePlus } from 'lucide-react-native';
 import { audioService } from '../../services/audioService';
 import { cn } from '../../utils/cn';
 import { ink } from '../../utils/theme';
@@ -53,6 +53,26 @@ export const HabitCard: React.FC<HabitCardProps> = React.memo(({ habit, onEdit, 
   );
 
   const past7Days = useMemo(() => getPastDaysList(7), [todayStr]);
+
+  const todayLog = useMemo(
+    () => habitRepository.getLog(habit.id, todayStr),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [habit.id, todayStr, habitLogs]
+  );
+
+  const [isEditingNote, setIsEditingNote] = useState(false);
+  const [noteDraft, setNoteDraft] = useState('');
+
+  const openNoteEditor = () => {
+    setNoteDraft(todayLog?.notes ?? '');
+    setIsEditingNote(true);
+  };
+
+  const saveNote = () => {
+    habitRepository.setLogNote(habit.id, noteDraft, todayStr);
+    setIsEditingNote(false);
+    audioService.triggerHaptic('light');
+  };
 
   const handleToggleToday = () => {
     const isNowDone = habitRepository.toggleToday(habit.id, todayStr);
@@ -169,6 +189,54 @@ export const HabitCard: React.FC<HabitCardProps> = React.memo(({ habit, onEdit, 
           );
         })}
       </View>
+
+      {/* A note explains a day you showed up for, so it is only offered once today is
+          logged — there is no log to attach it to otherwise. */}
+      {isCompletedToday && (
+        isEditingNote ? (
+          <View className="flex-col gap-2 pt-2.5 border-t border-ink-100 dark:border-ink-800">
+            <TextInput
+              value={noteDraft}
+              onChangeText={setNoteDraft}
+              placeholder="How did it go today?"
+              placeholderTextColor={ink[400]}
+              multiline
+              autoFocus
+              className="px-3 py-2 rounded-xl text-xs bg-ink-50 dark:bg-ink-800/60 border border-ink-200 dark:border-ink-700 text-ink-900 dark:text-ink-100"
+            />
+            <View className="flex-row justify-end gap-2">
+              <Pressable
+                onPress={() => setIsEditingNote(false)}
+                className="px-3 py-1.5 rounded-lg active:bg-ink-100 dark:active:bg-ink-800"
+              >
+                <Text className="text-xs font-semibold text-ink-500">Cancel</Text>
+              </Pressable>
+              <Pressable
+                onPress={saveNote}
+                className="px-3 py-1.5 rounded-lg bg-ink-900 dark:bg-ink-100 active:opacity-90"
+              >
+                <Text className="text-xs font-bold text-white dark:text-ink-900">Save</Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : (
+          <Pressable
+            onPress={openNoteEditor}
+            className="flex-row items-center gap-1.5 pt-2.5 border-t border-ink-100 dark:border-ink-800"
+          >
+            <MessageSquarePlus size={13} color={ink[400]} />
+            <Text
+              numberOfLines={2}
+              className={cn(
+                'flex-1 text-[11px]',
+                todayLog?.notes ? 'text-ink-600 dark:text-ink-400 italic' : 'text-ink-400'
+              )}
+            >
+              {todayLog?.notes || 'Add a note for today'}
+            </Text>
+          </Pressable>
+        )
+      )}
     </View>
     </Animated.View>
   );

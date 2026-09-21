@@ -6,15 +6,19 @@ import {
   CheckCircle2,
   Sparkles,
   Bell,
+  HelpCircle,
 } from 'lucide-react-native';
 import { useDatabase } from '../context/DatabaseContext';
 import { useTheme } from '../context/ThemeContext';
 import { getTodayDateString, getGreetingTime, formatDateDisplay } from '../utils/date';
 import { formatCurrency } from '../utils/currency';
 import { budgetService } from '../services/budgetService';
+import { getSafeToSpend } from '../services/safeToSpendService';
 import { analyticsService } from '../services/analyticsService';
 import { ink, inkMuted } from '../utils/theme';
 import { Logo } from '../components/ui/Logo';
+import { QuickCaptureBar } from '../components/capture/QuickCaptureBar';
+import { WeeklyReviewCard } from '../components/insights/WeeklyReviewCard';
 import { DayPicker } from '../components/home/DayPicker';
 import { BalanceHeroCard } from '../components/home/BalanceHeroCard';
 import { TaskSummaryCard } from '../components/home/TaskSummaryCard';
@@ -38,6 +42,7 @@ interface HomeScreenProps {
   onSelectTask: (task: Task) => void;
   onStartFocusOnTask: (task: Task) => void;
   onEditHabit: (habit: Habit) => void;
+  onOpenGuide: () => void;
 }
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({
@@ -50,6 +55,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onSelectTask,
   onStartFocusOnTask,
   onEditHabit,
+  onOpenGuide,
 }) => {
   const { db } = useDatabase();
   const { resolvedTheme } = useTheme();
@@ -73,6 +79,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     () => budgetService.getMonthlyBudgetStatuses(),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [db.transactions, db.budgets, db.categories]
+  );
+
+  const safeToSpend = useMemo(
+    () => getSafeToSpend(),
+    // Depends on balances, today's spending, scheduled bills and budgets alike.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [db.accounts, db.transactions, db.recurringTransactions, db.budgets, todayStr]
   );
 
   const totalBalanceMinor = useMemo(
@@ -151,14 +164,30 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </View>
         </View>
 
-        <Pressable
-          onPress={onOpenAddExpense}
-          accessibilityLabel="Add expense"
-          className="w-10 h-10 rounded-full bg-ink-900 dark:bg-ink-100 items-center justify-center active:opacity-90"
-        >
-          <Plus size={18} color={isDark ? ink[900] : '#FFFFFF'} />
-        </Pressable>
+        <View className="flex-row items-center gap-2">
+          {/* The guide also lives in Settings, but a first-time user is looking at this
+              screen, not that one. */}
+          <Pressable
+            onPress={onOpenGuide}
+            accessibilityLabel="How to use this app"
+            hitSlop={6}
+            className="w-10 h-10 rounded-full items-center justify-center active:bg-ink-100 dark:active:bg-ink-800"
+          >
+            <HelpCircle size={19} color={inkMuted(isDark)} />
+          </Pressable>
+
+          <Pressable
+            onPress={onOpenAddExpense}
+            accessibilityLabel="Add expense"
+            className="w-10 h-10 rounded-full bg-ink-900 dark:bg-ink-100 items-center justify-center active:opacity-90"
+          >
+            <Plus size={18} color={isDark ? ink[900] : '#FFFFFF'} />
+          </Pressable>
+        </View>
       </View>
+
+      {/* One-line capture: the fastest path into the app, above everything else. */}
+      <QuickCaptureBar />
 
       {/* Day picker */}
       <DayPicker />
@@ -169,8 +198,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         spentTodayMinor={todayAnalytics.totalExpenseMinor}
         currency={currency}
         budgetLabel={overall ? `${overall.percentage}% used` : 'No limit set'}
+        safeToSpendMinor={safeToSpend.perDayMinor}
+        safeLimitedByBudget={safeToSpend.limitedByBudget}
         onPressAccounts={onNavigateToMoney}
       />
+
+      {/* How the week is actually going, across money and productivity alike. */}
+      <WeeklyReviewCard onOpenMoney={onNavigateToMoney} />
 
       {/* Your day: task / habit / quick-action tiles */}
       <View>

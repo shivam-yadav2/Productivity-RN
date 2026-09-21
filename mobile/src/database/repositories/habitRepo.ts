@@ -119,6 +119,31 @@ export const habitRepository = {
     }
   },
 
+  /** The log for one habit on one day, if it was completed. */
+  getLog(habitId: string, dateStr = getTodayDateString()): HabitLog | undefined {
+    return Object.values(dbEngine.getTables().habitLogs).find(
+      (log) => log.habitId === habitId && log.date === dateStr
+    );
+  },
+
+  /**
+   * Attaches a note to a completed day.
+   *
+   * Only meaningful where a log exists — a note explains a day you showed up for, and
+   * storing one against a day with no check-in would create a log that silently counts
+   * toward the streak.
+   */
+  setLogNote(habitId: string, notes: string, dateStr = getTodayDateString()): HabitLog | undefined {
+    const existing = this.getLog(habitId, dateStr);
+    if (!existing) return undefined;
+
+    const updated: HabitLog = { ...existing, notes: notes.trim() || undefined };
+    dbEngine.runTransaction((d) => {
+      d.habitLogs[existing.id] = updated;
+    });
+    return updated;
+  },
+
   getStats(habitId: string) {
     const db = dbEngine.getTables();
     const logs = Object.values(db.habitLogs)

@@ -6,6 +6,8 @@ import { financeService } from '../../services/financeService';
 import { formatCurrency } from '../../utils/currency';
 import { formatFullDate } from '../../utils/date';
 import { Modal } from '../ui/Modal';
+import { TransactionReceipts } from './TransactionReceipts';
+import { TransactionSplitSection } from './TransactionSplitSection';
 import { Button, buttonTextColor } from '../ui/Button';
 import { IconHelper } from '../ui/IconHelper';
 import { Trash2, Copy, Edit3, ArrowLeftRight, AlertTriangle } from 'lucide-react-native';
@@ -183,7 +185,14 @@ export const TransactionDetailModal: React.FC<TransactionDetailModalProps> = ({
             </View>
           </View>
         ) : (
-          /* Action Buttons */
+          <>
+          {/* Receipts live with the purchase they belong to, rather than only in Documents. */}
+          <TransactionReceipts transaction={transaction} />
+
+          {/* Splitting only makes sense for money that left the account. */}
+          {transaction.type === 'EXPENSE' && <TransactionSplitSection transaction={transaction} />}
+
+          {/* Action Buttons */}
           <View className="flex-row gap-2 pt-2 border-t border-ink-100 dark:border-ink-800">
             <Button
               variant="outline"
@@ -214,6 +223,7 @@ export const TransactionDetailModal: React.FC<TransactionDetailModalProps> = ({
               <Text className={buttonTextColor.danger}>Delete</Text>
             </Button>
           </View>
+          </>
         )}
       </View>
     </Modal>

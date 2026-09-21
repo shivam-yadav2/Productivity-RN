@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { View, Text, TextInput, Pressable, ScrollView, Alert, useColorScheme } from 'react-native';
 import { CheckSquare, Sparkles, Plus, CheckCircle2, StickyNote, Search, X, NotebookPen, AlarmClock } from 'lucide-react-native';
 import { useDatabase } from '../context/DatabaseContext';
-import { Task, Habit, Note, Reminder } from '../types';
+import { Task, Habit, Note, Reminder, Routine } from '../types';
 import { TaskItem } from '../components/productivity/TaskItem';
 import { TaskQuickAdd } from '../components/productivity/TaskQuickAdd';
 import { HabitCard } from '../components/productivity/HabitCard';
@@ -27,6 +27,7 @@ interface ProductivityScreenProps {
   onStartFocus: (task: Task | null) => void;
   onOpenNewReminder: () => void;
   onSelectReminder: (reminder: Reminder) => void;
+  onRunRoutine: (routine: Routine) => void;
   initialSubTab?: 'TASKS' | 'HABITS' | 'NOTES' | 'REMINDERS';
 }
 
@@ -54,6 +55,7 @@ export const ProductivityScreen: React.FC<ProductivityScreenProps> = ({
   onStartFocus,
   onOpenNewReminder,
   onSelectReminder,
+  onRunRoutine,
   initialSubTab,
 }) => {
   const { db } = useDatabase();
@@ -329,6 +331,7 @@ export const ProductivityScreen: React.FC<ProductivityScreenProps> = ({
         <RemindersView
           onOpenNewReminder={onOpenNewReminder}
           onSelectReminder={onSelectReminder}
+          onRunRoutine={onRunRoutine}
         />
       )}
       </FadeSwap>

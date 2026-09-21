@@ -45,6 +45,7 @@ export interface HabitLog {
   habitId: string;
   date: string; // ISO date "YYYY-MM-DD"
   completedAt: string;
+  /** Why the day went the way it did — the context a streak number can't carry. */
   notes?: string;
 }
 

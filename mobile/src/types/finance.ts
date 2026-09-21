@@ -1,3 +1,4 @@
+import { TransactionSplit } from './splits';
 export type AccountType =
   | 'BANK'
   | 'CASH'
@@ -49,6 +50,14 @@ export interface Transaction {
   time?: string; // "HH:mm"
   note?: string;
   tags?: string[];
+  /**
+   * Ids of documents attached to this transaction — receipts, invoices, warranties.
+   * The files themselves live in the documents table and on disk; this is only the link,
+   * so deleting a document leaves a dangling id that readers must tolerate.
+   */
+  documentIds?: string[];
+  /** Present when this bill was split with other people. See types/splits.ts. */
+  split?: TransactionSplit;
   createdAt: string;
   updatedAt: string;
 }

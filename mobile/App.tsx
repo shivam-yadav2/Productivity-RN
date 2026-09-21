@@ -1,6 +1,6 @@
 import './global.css';
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, Pressable, Linking } from 'react-native';
+import { View, Text, Pressable, Linking, AppState } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
@@ -22,6 +22,7 @@ import { DocumentsScreen } from './src/screens/DocumentsScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { PinLockScreen } from './src/components/security/PinLockScreen';
 import { OnboardingScreen } from './src/components/onboarding/OnboardingScreen';
+import { ModuleLockGate } from './src/components/security/ModuleLockGate';
 import { Logo } from './src/components/ui/Logo';
 import { TabBarButton } from './src/components/ui/TabBarButton';
 import { ScreenBoot } from './src/components/ui/ScreenBoot';
@@ -49,13 +50,16 @@ import { HabitFormModal } from './src/components/productivity/HabitFormModal';
 import { NoteEditorModal } from './src/components/productivity/NoteEditorModal';
 import { ReminderFormModal } from './src/components/productivity/ReminderFormModal';
 import { FocusOverlay } from './src/components/productivity/FocusOverlay';
+import { GuideOverlay } from './src/components/guide/GuideOverlay';
+import { RoutineRunnerOverlay } from './src/components/routines/RoutineRunnerOverlay';
 import { GlobalSearchOverlay } from './src/components/search/GlobalSearchOverlay';
 import { noteRepository } from './src/database/repositories/noteRepo';
 import { syncAllReminders } from './src/services/reminderService';
 import { postDueRecurringTransactions } from './src/services/recurringService';
+import { getActiveRoutine } from './src/services/routineService';
 import { ink, inkMuted } from './src/utils/theme';
 
-import { Transaction, Task, Habit, Note, Reminder } from './src/types';
+import { Transaction, Task, Habit, Note, Reminder, Routine } from './src/types';
 import { cn } from './src/utils/cn';
 import { shareDocument } from './src/services/documentStorage';
 import { SearchResult } from './src/services/searchService';
@@ -110,6 +114,8 @@ function MainApp() {
   const [isNoteModalOpen, setIsNoteModalOpen] = useState(false);
   const [isReminderModalOpen, setIsReminderModalOpen] = useState(false);
   const [isFocusOpen, setIsFocusOpen] = useState(false);
+  const [isGuideOpen, setIsGuideOpen] = useState(false);
+  const [activeRoutine, setActiveRoutine] = useState<Routine | null>(null);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
 
   const [selectedTransaction, setSelectedTransaction] = useState<Transaction | null>(null);
@@ -169,6 +175,26 @@ function MainApp() {
     } catch {
       // Never block startup on catch-up posting.
     }
+  }, [isReady]);
+
+  // A routine alarm can be dismissed from the notification without the app ever opening,
+  // so the runner is also offered whenever the app becomes visible inside its window.
+  useEffect(() => {
+    if (!isReady) return;
+
+    const check = () => {
+      try {
+        setActiveRoutine(getActiveRoutine());
+      } catch {
+        setActiveRoutine(null);
+      }
+    };
+
+    check();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') check();
+    });
+    return () => sub.remove();
   }, [isReady]);
 
   useEffect(() => {
@@ -343,6 +369,7 @@ function MainApp() {
               setSelectedHabit(habit);
               setIsHabitModalOpen(true);
             }}
+            onOpenGuide={() => setIsGuideOpen(true)}
           />
           </ScreenBoot>
           </ErrorBoundary>
@@ -353,6 +380,7 @@ function MainApp() {
         <View style={{ flex: 1, display: activeTab === 'MONEY' ? 'flex' : 'none' }}>
           <ErrorBoundary label="Finance">
           <ScreenBoot fallback={<MoneySkeleton />}>
+          <ModuleLockGate module="MONEY" label="Finance">
           <MoneyScreen
             onOpenAddExpense={() => {
               setEditingTransaction(null);
@@ -374,6 +402,7 @@ function MainApp() {
             onOpenDebtsManager={() => setIsDebtsModalOpen(true)}
             onSelectTransaction={(tx) => setSelectedTransaction(tx)}
           />
+          </ModuleLockGate>
           </ScreenBoot>
           </ErrorBoundary>
         </View>
@@ -383,6 +412,7 @@ function MainApp() {
         <View style={{ flex: 1, display: activeTab === 'PRODUCTIVITY' ? 'flex' : 'none' }}>
           <ErrorBoundary label="Productivity">
           <ScreenBoot fallback={<ProductivitySkeleton />}>
+          <ModuleLockGate module="PRODUCTIVITY" label="Productivity">
           <ProductivityScreen
             onSelectTask={(task) => {
               setSelectedTask(task);
@@ -409,6 +439,7 @@ function MainApp() {
               setIsNoteModalOpen(true);
             }}
             onStartFocus={handleStartFocus}
+            onRunRoutine={(routine) => setActiveRoutine(routine)}
             onOpenNewReminder={() => {
               setSelectedReminder(null);
               setIsReminderModalOpen(true);
@@ -418,6 +449,7 @@ function MainApp() {
               setIsReminderModalOpen(true);
             }}
           />
+          </ModuleLockGate>
           </ScreenBoot>
           </ErrorBoundary>
         </View>
@@ -427,7 +459,9 @@ function MainApp() {
         <View style={{ flex: 1, display: activeTab === 'DOCUMENTS' ? 'flex' : 'none' }}>
           <ErrorBoundary label="Documents">
           <ScreenBoot fallback={<DocumentsSkeleton />}>
+          <ModuleLockGate module="DOCUMENTS" label="Documents">
             <DocumentsScreen />
+          </ModuleLockGate>
           </ScreenBoot>
           </ErrorBoundary>
         </View>
@@ -440,6 +474,7 @@ function MainApp() {
             <SettingsScreen
               onOpenAccountsManager={() => setIsAccountsModalOpen(true)}
               onOpenCategoriesManager={() => setIsCategoriesModalOpen(true)}
+              onOpenGuide={() => setIsGuideOpen(true)}
             />
           </ScreenBoot>
           </ErrorBoundary>
@@ -582,11 +617,19 @@ function MainApp() {
         }}
       />
 
+      <RoutineRunnerOverlay
+        routine={activeRoutine}
+        isOpen={Boolean(activeRoutine)}
+        onClose={() => setActiveRoutine(null)}
+      />
+
       <FocusOverlay
         isOpen={isFocusOpen}
         task={focusTask}
         onClose={() => setIsFocusOpen(false)}
       />
+
+      <GuideOverlay isOpen={isGuideOpen} onClose={() => setIsGuideOpen(false)} />
 
       <GlobalSearchOverlay
         isOpen={isSearchOpen}

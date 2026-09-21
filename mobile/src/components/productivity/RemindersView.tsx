@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { View, Text, Pressable, Alert, useColorScheme } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { AlarmClock, BellOff, Plus, Timer, Trash2, TriangleAlert } from 'lucide-react-native';
-import { Reminder, COUNTDOWN_PRESETS } from '../../types';
+import { Reminder, Routine, COUNTDOWN_PRESETS } from '../../types';
 import { useDatabase } from '../../context/DatabaseContext';
 import { reminderRepository } from '../../database/repositories/reminderRepo';
 import {
@@ -13,6 +13,7 @@ import {
 } from '../../services/reminderService';
 import { audioService } from '../../services/audioService';
 import { PressableScale } from '../ui/PressableScale';
+import { RoutinesSection } from '../routines/RoutinesSection';
 import { listItemEntering, listItemExiting, listItemLayout } from '../ui/listMotion';
 import { useReducedMotion } from '../../utils/motion';
 import { ink, accent } from '../../utils/theme';
@@ -21,6 +22,7 @@ import { cn } from '../../utils/cn';
 interface RemindersViewProps {
   onOpenNewReminder: () => void;
   onSelectReminder: (reminder: Reminder) => void;
+  onRunRoutine: (routine: Routine) => void;
 }
 
 /** Turns "in 45 minutes" into the HH:mm + date a one-off reminder needs. */
@@ -37,6 +39,7 @@ function countdownFields(minutes: number) {
 export const RemindersView: React.FC<RemindersViewProps> = ({
   onOpenNewReminder,
   onSelectReminder,
+  onRunRoutine,
 }) => {
   const { db } = useDatabase();
   const isDark = useColorScheme() === 'dark';
@@ -143,6 +146,9 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
           ))}
         </View>
       </View>
+
+      {/* Routines: an alarm plus a checklist, for a repeatable sequence like bedtime. */}
+      <RoutinesSection onRunRoutine={onRunRoutine} />
 
       {/* Saved reminders */}
       <View className="flex flex-col gap-2">

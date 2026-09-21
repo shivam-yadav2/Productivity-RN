@@ -1,5 +1,5 @@
 import { dbEngine } from '../db';
-import { SavingsGoal } from '../../types';
+import { SavingsGoal, GoalStep, GoalKind } from '../../types';
 
 export const goalRepository = {
   getAll(): SavingsGoal[] {
@@ -23,6 +23,9 @@ export const goalRepository = {
     targetAmountMinor: number;
     savedAmountMinor?: number;
     targetDate?: string;
+    kind?: GoalKind;
+    note?: string;
+    link?: string;
   }): SavingsGoal {
     const id = `goal_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
     const now = new Date().toISOString();
@@ -30,6 +33,9 @@ export const goalRepository = {
     const goal: SavingsGoal = {
       id,
       name: params.name,
+      kind: params.kind ?? 'SAVING',
+      note: params.note?.trim() || undefined,
+      link: params.link?.trim() || undefined,
       icon: params.icon,
       color: params.color,
       targetAmountMinor: Math.max(0, params.targetAmountMinor),
@@ -82,6 +88,42 @@ export const goalRepository = {
     });
 
     return updated;
+  },
+
+  /**
+   * Steps turn a goal from a progress bar into something you can act on between
+   * paydays — "compare prices", "sell the old one" — which is the whole point of a
+   * purchase goal as opposed to a savings pot.
+   */
+  addStep(id: string, title: string): SavingsGoal | undefined {
+    const goal = this.getById(id);
+    if (!goal || !title.trim()) return goal;
+
+    const step: GoalStep = {
+      id: `gstep_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+      title: title.trim(),
+      done: false,
+    };
+    return this.update(id, { steps: [...(goal.steps || []), step] });
+  },
+
+  toggleStep(id: string, stepId: string): SavingsGoal | undefined {
+    const goal = this.getById(id);
+    if (!goal) return undefined;
+
+    return this.update(id, {
+      steps: (goal.steps || []).map((s) =>
+        s.id === stepId
+          ? { ...s, done: !s.done, doneAt: !s.done ? new Date().toISOString() : undefined }
+          : s
+      ),
+    });
+  },
+
+  removeStep(id: string, stepId: string): SavingsGoal | undefined {
+    const goal = this.getById(id);
+    if (!goal) return undefined;
+    return this.update(id, { steps: (goal.steps || []).filter((s) => s.id !== stepId) });
   },
 
   delete(id: string): void {

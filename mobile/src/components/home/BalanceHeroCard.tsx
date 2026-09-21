@@ -9,6 +9,10 @@ interface BalanceHeroCardProps {
   spentTodayMinor: number;
   currency: string;
   budgetLabel: string;
+  /** Today's spending allowance, in minor units. */
+  safeToSpendMinor: number;
+  /** True when a budget, not the balance, is what caps the allowance. */
+  safeLimitedByBudget: boolean;
   onPressAccounts: () => void;
 }
 
@@ -18,6 +22,8 @@ export const BalanceHeroCard: React.FC<BalanceHeroCardProps> = ({
   spentTodayMinor,
   currency,
   budgetLabel,
+  safeToSpendMinor,
+  safeLimitedByBudget,
   onPressAccounts,
 }) => {
   return (
@@ -40,6 +46,22 @@ export const BalanceHeroCard: React.FC<BalanceHeroCardProps> = ({
           currency={currency}
           className="font-jakarta-extrabold text-[34px] text-accentPurple-deep tracking-tight"
         />
+
+        {/* The headline answer: what today's spending actually leaves room for, after
+            scheduled bills and any budget are accounted for. */}
+        <View className="flex-row items-baseline gap-1.5 mt-2 px-2.5 py-1.5 rounded-xl bg-white/40 self-start">
+          <Text className="text-[11px] font-semibold text-accentPurple-deep opacity-70">
+            Safe to spend today
+          </Text>
+          <AnimatedCurrency
+            valueMinor={safeToSpendMinor}
+            currency={currency}
+            className="font-jakarta-extrabold text-sm text-accentPurple-deep"
+          />
+          {safeLimitedByBudget && (
+            <Text className="text-[9px] font-bold text-accentPurple-deep opacity-60">BUDGET</Text>
+          )}
+        </View>
 
         <View className="flex-row gap-[18px] mt-1.5">
           <View>

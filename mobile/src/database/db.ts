@@ -29,6 +29,7 @@ import {
   Note,
   WidgetConfig,
   Reminder,
+  Routine,
 } from '../types';
 import {
   DEFAULT_ACCOUNTS,
@@ -54,6 +55,7 @@ export interface DatabaseTables {
   documents: Record<string, AppDocument>;
   widgetConfigs: Record<string, WidgetConfig>;
   reminders: Record<string, Reminder>;
+  routines: Record<string, Routine>;
   savingsGoals: Record<string, SavingsGoal>;
   debts: Record<string, Debt>;
   notes: Record<string, Note>;
@@ -85,7 +87,7 @@ const PERSIST_DEBOUNCE_MS = 400;
  * alarm. Android can kill a swiped-away process without delivering any lifecycle event,
  * so a debounced write of these is a write that can simply vanish.
  */
-const WRITE_THROUGH_TABLES: TableName[] = ['settings', 'reminders', 'widgetConfigs'];
+const WRITE_THROUGH_TABLES: TableName[] = ['settings', 'reminders', 'widgetConfigs', 'routines'];
 
 class DatabaseEngine {
   private tables: DatabaseTables;
@@ -136,6 +138,7 @@ class DatabaseEngine {
       documents: {},
       widgetConfigs: {},
       reminders: {},
+      routines: {},
       savingsGoals: {},
       debts: {},
       notes: {},
@@ -143,8 +146,20 @@ class DatabaseEngine {
     };
   }
 
+  /** Whether the database has finished loading from storage. */
+  public getIsInitialized(): boolean {
+    return this.isInitialized;
+  }
+
   public async init(): Promise<void> {
-    if (this.isInitialized) return;
+    // Already loaded: still notify, because a listener that subscribed after the first
+    // init would otherwise wait forever for an event that already happened — which is how
+    // the theme and PIN silently failed to load on some launches.
+    if (this.isInitialized) {
+      this.markAllDirty();
+      this.notify();
+      return;
+    }
 
     try {
       const stored = await AsyncStorage.getItem(DB_STORAGE_KEY);
@@ -578,6 +593,7 @@ class DatabaseEngine {
       documents: { ...t.documents },
       widgetConfigs: { ...t.widgetConfigs },
       reminders: { ...t.reminders },
+      routines: { ...t.routines },
       savingsGoals: { ...t.savingsGoals },
       debts: { ...t.debts },
       notes: { ...t.notes },
@@ -703,6 +719,7 @@ class DatabaseEngine {
       // Cleared as well as repopulated: leaving these behind would mix reminders from the
       // device's previous dataset into the restored one, with no way to tell them apart.
       db.reminders = {};
+      db.routines = {};
       db.widgetConfigs = {};
 
       (backup.data.accounts || []).forEach((a) => (db.accounts[a.id] = a));
@@ -726,6 +743,7 @@ class DatabaseEngine {
       (backup.data.widgetConfigs || []).forEach(
         (w: WidgetConfig) => (db.widgetConfigs[w.id] = w)
       );
+      (backup.data.routines || []).forEach((r: Routine) => (db.routines[r.id] = r));
       if (backup.data.settings) {
         db.settings = { ...DEFAULT_SETTINGS, ...backup.data.settings };
       }

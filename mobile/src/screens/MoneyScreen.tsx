@@ -20,6 +20,7 @@ import { FinanceAnalyticsView } from '../components/finance/FinanceAnalyticsView
 import { BudgetCard } from '../components/finance/BudgetCard';
 import { SavingsGoalsCard } from '../components/finance/SavingsGoalsCard';
 import { DebtsCard } from '../components/finance/DebtsCard';
+import { OwedToYouCard } from '../components/finance/OwedToYouCard';
 import { IconHelper } from '../components/ui/IconHelper';
 import { AnimatedCurrency } from '../components/ui/AnimatedCurrency';
 import { SegmentedControl } from '../components/ui/SegmentedControl';
@@ -173,6 +174,9 @@ export const MoneyScreen: React.FC<MoneyScreenProps> = ({
             <SavingsGoalsCard onOpenGoalsManager={onOpenGoalsManager} />
 
             <DebtsCard onOpenDebtsManager={onOpenDebtsManager} />
+
+            {/* Renders nothing unless somebody actually owes money. */}
+            <OwedToYouCard />
 
             <Card>
               <View className="flex-row items-center justify-between">

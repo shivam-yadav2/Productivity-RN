@@ -11,6 +11,7 @@ import { Input } from '../ui/Input';
 import { DateField } from '../ui/DateField';
 import { IconHelper } from '../ui/IconHelper';
 import { AnimatedBar } from '../ui/AnimatedBar';
+import { GoalSteps } from './GoalSteps';
 import { Plus, Edit2, Check, Trash2, PiggyBank, X } from 'lucide-react-native';
 import { audioService } from '../../services/audioService';
 import { ink } from '../../utils/theme';
@@ -277,6 +278,9 @@ export const GoalsManagerModal: React.FC<GoalsManagerModalProps> = ({ isOpen, on
                         trackClassName="h-1.5 bg-ink-200 dark:bg-ink-700 rounded-full"
                         fillColor={goal.color}
                       />
+
+                      {/* What to actually do toward it, alongside what to save. */}
+                      <GoalSteps goal={goal} />
 
                       {isContributing && (
                         <View className="flex-row items-center gap-2">

@@ -7,3 +7,5 @@ export * from './debts';
 export * from './notes';
 export * from './widgets';
 export * from './reminders';
+export * from './splits';
+export * from './routines';

@@ -61,6 +61,104 @@ The app was restyled app-wide from stock Tailwind `zinc` grays to a bold, color-
 
 **Bottom nav** (`App.tsx` + `TabBarButton.tsx`) is a floating dark pill, absolutely positioned above the safe-area inset — always dark background regardless of app theme (matches the reference, which keeps its nav bar black even in light mode), so `TabBarButton`'s active-tab highlight circle only ever needs to contrast against that one background, not flip across both themes. Screens reserve `paddingBottom: insets.bottom + 76` in `App.tsx`'s content wrapper so nothing sits behind the floating pill.
 
+## Derived data & insights
+
+`insightsService.ts` and `safeToSpendService.ts` compute everything the app *tells* the
+user about themselves — the weekly digest, the cash-flow calendar, spending patterns, and
+the daily spending allowance. Two rules apply to everything in them:
+
+- **Every function takes an injectable `now`** and touches no React, so each rule is unit
+  tested. These numbers are presented as statements of fact about the user's own month; a
+  quietly wrong one is worse than showing nothing at all.
+- **A percentage against a zero baseline is `null`, never a number.** "You spent 100% more
+  than last week" when last week was empty is a lie, and it shows up constantly in a fresh
+  install. Callers render a dash instead.
+
+Two modelling decisions worth keeping: transfers are excluded from cash flow (money moving
+between the user's own accounts never left), and `getSafeToSpend` lets a monthly budget
+override the raw balance when the budget is tighter — surfacing the bank balance there
+would encourage exactly the overspending the budget exists to prevent.
+
+`quickParse.ts` is the capture-bar parser. Its one load-bearing rule: **a bare number is
+money only when it is *marked* as money (currency symbol, decimal, thousands separator,
+`k` suffix) or ends the line.** Without it, the "2" in "buy 2 litres milk" silently
+becomes a ₹2 expense. Times are stripped before amounts, or "meeting 14:30" reads 14 as a
+price. Both were real bugs the tests caught before the UI existed.
+
+## Splits, habit notes & module locks
+
+- **Splits live on the transaction** (`Transaction.split`), not in their own table: a split
+  has no meaning without the payment it divides, and embedding means deleting the
+  transaction cannot strand an orphan. The transaction's `amountMinor` always stays the
+  full sum that left the account — the split is metadata on top, never an adjustment, so
+  balances and analytics are unaffected by it. `splitEvenly` gives the rounding remainder
+  to the payer so shares always sum back to the exact bill; a gap that quietly favours the
+  user is how "the numbers don't add up" bugs start.
+- **Habit notes reuse `HabitLog.notes`**, which already existed. A note is only offered on a
+  day that has a log, because a note without a check-in would have to create one — and that
+  log would silently count toward the streak.
+- **Per-module locks** (`settings.lockedModules` + `ModuleLockGate`) sit inside `ScreenBoot`
+  so the gate replaces screen content while the nav chrome stays usable. They only apply
+  when a PIN exists — without one there is nothing to verify against — and unlock for the
+  session only, since a lock that silently stops applying is worse than no lock.
+
+## Routines & purchase goals
+
+A **routine** (`types/routines.ts`, `routineService.ts`) is an alarm with a checklist and a
+wind-down — the bedtime case: ring at 23:15, work the list, then a countdown to putting the
+phone away. It does **not** reimplement scheduling: it owns a hidden `Reminder` of style
+ALARM and rides the same native exact-alarm path as everything else, so there is one
+scheduling implementation, not two. Snooze is forced to 0, because snoozing a routine
+defeats its point.
+
+Two rules make the runner behave:
+- **Progress is keyed by date** (`lastRunDate` + `completedStepIds`), read through
+  `getTodayProgress()`. Without that, last night's finished checklist would greet you
+  already complete tonight.
+- **`getActiveRoutine()` counts two separate cases as active**: recently past its start time
+  (a two-hour resume window) *or* a wind-down still counting down. The first exists because
+  an alarm can be dismissed from the lock screen without the app ever opening; the second
+  because a countdown outlives the clock window by design.
+
+**Purchase goals** extend `SavingsGoal` rather than adding a parallel table — a wishlist
+item and a savings pot differ only by `kind`, plus optional `note`/`link` and a `steps`
+checklist. The steps are the point: a goal that only tracks a balance gives you nothing to
+act on between paydays.
+
+## Transaction entry (TransactionSheet)
+
+Expense and income both render `TransactionSheet` — a **full-screen** form with a fixed
+layout: content on top, a constant-height (280dp) panel pinned at the bottom. Every field
+edits itself *inside that panel* rather than opening a dialog or summoning a different
+keyboard, so moving between amount, category and account moves nothing on screen.
+
+The reason it works this way: the old form used a `decimal-pad` `TextInput` inside a
+bottom-sheet that lifted above the keyboard. Tapping anything that is not a text field —
+a category chip, an account row — dismisses the system keyboard, which dropped the sheet
+and made the whole form jump on *every* field change. So the amount now uses `AmountKeypad`,
+an in-app keypad, and the system keyboard is only ever involved for the note. `openPanel()`
+calls `Keyboard.dismiss()` for any non-note panel, because otherwise the keyboard and the
+panel fight for the same space.
+
+The note sits directly under the amount rather than below the pickers: "what was this for"
+is the thing people most want to record, and it was previously buried.
+
+**All three money flows use it** — expense, income and transfer. They are opened from the
+same toolbar, so behaving differently from one another was the oddest part of the old
+forms. Transfer swaps the category row for a "To" account row, and the account panel
+serves both sides: the opposite account is shown dimmed and inert, because a transfer to
+the same account is rejected and letting it be picked would fail only on save.
+
+`ExpenseFormModal` / `IncomeFormModal` / `TransferFormModal` remain as thin named wrappers
+so `App.tsx`'s wiring and prop contracts are unchanged.
+
+**`ui/Select` expands inline**, it does not open a nested modal. It is used by eight
+screens, most of them forms that are themselves keyboard-lifting sheets — so the old
+nested-modal version meant four movements for one choice (keyboard dismisses, parent
+drops, child animates in, child animates out, parent lifts). Inline expansion is one
+movement and nothing behind it moves. It calls `Keyboard.dismiss()` before opening, or the
+keyboard covers the options it just revealed.
+
 ## Data flow & performance strategy
 
 The whole database is one in-memory object graph, so **reads are free and writes are the only thing that can cost you a frame.** Four rules keep the app smooth; breaking any of them reintroduces lag that is hard to trace back.
@@ -116,6 +214,15 @@ Supporting pieces:
 - **A flex item with `align-self: stretch` clamped by `max-width` doesn't get re-centered** — it stays anchored to the start edge, leaving dead space on the other side. This is why `ui/Modal.tsx` computes an explicit numeric width via `useWindowDimensions()` instead of `w-full`/`max-w-*`/`self-stretch` classes.
 - **expo-file-system's API is class-based now** (`File`, `Directory`, `Paths` from `'expo-file-system'`) — the old `FileSystem.writeAsStringAsync`/`readAsStringAsync`/`documentDirectory` functions are legacy (`'expo-file-system/legacy'`) and will throw if called from the main import. `File.copy()`/`.move()` are async, `.exists`/`.size` are sync getters.
 - **`expo-audio` (not `expo-av`, which is fully removed as of SDK 55)** for sound playback; `createAudioPlayer()` for imperative use outside a component (e.g. inside a plain service class), `useAudioPlayer()` hook otherwise.
+- **Context hydration must not trust a single notification.** `ThemeContext` and
+  `SecurityContext` read settings out of the database, but `dbEngine.init()` is async and
+  both providers mount before it resolves. Three separate holes each produced "the app
+  forgot my theme / PIN" intermittently: `init()` early-returned **without notifying** when
+  already initialised (so a late subscriber waited forever); `hydrate()` set its
+  `hasHydrated` flag **before** checking the database had actually loaded (locking in
+  `light` and "no PIN" permanently); and the contexts only subscribed rather than also
+  reading on mount. The rule now: **check `dbEngine.getIsInitialized()` before marking
+  hydrated, read once on mount, and keep listening.**
 - **Every hook in `App.tsx`'s `MainApp` must sit above the `isLocked` / `showOnboarding` early returns.** React tracks hooks positionally, so a conditional return before one desynchronises the list and throws "Rendered fewer hooks than expected". This was a latent bug for a long time — `handleDeepLink` and the startup effects were declared *after* the `isLocked` return, so the app would have crashed to the error boundary whenever the PIN lock engaged. Adding a second early return for onboarding is what finally surfaced it.
 - **New tables have four registration points, not one.** `DatabaseTables`, `getEmptyDatabase()`, `shallowCloneTables()` (db.ts) and `cloneTables()` (DatabaseContext.tsx) — plus, if the data should survive a phone change, `BackupData`, `exportFullBackup()` and `restoreFromBackup()`. `reminders` and `widgetConfigs` were added to the first four but not the backup ones, so an export/restore silently destroyed every reminder. Restore must both **clear and repopulate** a table; clearing alone leaves the old device's rows mixed into the restored set.
 - **Anything scheduled with the OS needs cancelling before its rows are deleted.** Alarms and notifications live in Android, not in this database, so `resetDatabase()` and the restore path both call `unscheduleAllReminders()` first and `syncAllReminders()` after — otherwise alarms keep ringing for reminders that no longer exist and cannot be turned off from the UI.
@@ -150,3 +257,23 @@ Since there's no device/simulator in this environment: `npx tsc --noEmit` after 
 ## Working with subagents on this codebase
 
 `App.tsx` is the one file nearly every feature eventually needs (modal state, prop threading). When parallelizing feature work across multiple agents, keep `App.tsx` edits serial (one agent/session at a time) — concurrent edits to it is the most likely source of lost work or silent overwrites. The pattern that's worked well: agents build self-contained new files + edit their own screen, explicitly report back the exact new props their screen needs, and a single agent/session wires `App.tsx` last.
+
+
+## The in-app guide
+
+`src/content/guideContent.ts` is the text; `src/components/guide/GuideOverlay.tsx` renders
+it. The split exists for one reason: the content file imports nothing from React or React
+Native — icons included — so it runs under the plain-Jest setup and `filterGuide` is
+covered by real tests. The screen maps section `id` to a lucide icon.
+
+It is a full-screen overlay, not a sixth tab: a manual is something you visit when stuck,
+and a permanent slot in the bottom bar would cost every other screen room for it forever.
+Two ways in — the help icon in the Home header (where a first-time user actually is) and a
+card at the top of Settings (where people go looking for answers).
+
+Entries are collapsed by default; searching expands every match, because everything shown
+while searching is already an answer and hiding it behind one more tap defeats the search.
+
+**Keep it true.** Each entry documents a feature that ships. When a feature moves or its
+wording changes, this file changes with it — that is the whole reason the guide lives in
+the repo instead of somewhere nobody would update it.

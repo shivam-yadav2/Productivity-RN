@@ -45,6 +45,7 @@ export const backupService = {
         notes: Object.values(db.notes),
         reminders: Object.values(db.reminders),
         widgetConfigs: Object.values(db.widgetConfigs),
+        routines: Object.values(db.routines),
         settings: db.settings,
       },
     };

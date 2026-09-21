@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { View, Text, Switch, Alert } from 'react-native';
+import { View, Text, Switch, Alert, Pressable } from 'react-native';
+import { LockableModule } from '../../types';
 import { useDatabase } from '../../context/DatabaseContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useSecurity } from '../../context/SecurityContext';
@@ -33,6 +34,12 @@ interface SettingsViewProps {
   onOpenAccountsManager: () => void;
   onOpenCategoriesManager: () => void;
 }
+
+const LOCKABLE_MODULES: { value: LockableModule; label: string }[] = [
+  { value: 'MONEY', label: 'Finance' },
+  { value: 'PRODUCTIVITY', label: 'Productivity' },
+  { value: 'DOCUMENTS', label: 'Documents' },
+];
 
 const AUTO_LOCK_OPTIONS = [
   { label: 'Immediately', value: '0' },
@@ -118,6 +125,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     } finally {
       setIsImportingMM(false);
     }
+  };
+
+  const toggleModuleLock = (module: LockableModule) => {
+    const current = db.settings.lockedModules ?? [];
+    const next = current.includes(module)
+      ? current.filter((m) => m !== module)
+      : [...current, module];
+    settingsRepository.update({ lockedModules: next });
+    audioService.triggerHaptic('light');
   };
 
   const handleFactoryReset = async () => {
@@ -234,6 +250,43 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </Button>
           )}
         </View>
+
+        {hasPin && (
+          <View className="py-3 border-b border-ink-100 dark:border-ink-800">
+            <Text className="text-xs font-semibold text-ink-700 dark:text-ink-300 mb-2">
+              Lock individual tabs
+            </Text>
+            <View className="flex-row flex-wrap gap-2">
+              {LOCKABLE_MODULES.map((m) => {
+                const locked = (db.settings.lockedModules ?? []).includes(m.value);
+                return (
+                  <Pressable
+                    key={m.value}
+                    onPress={() => toggleModuleLock(m.value)}
+                    className={cn(
+                      'px-3 py-2 rounded-xl border',
+                      locked
+                        ? 'bg-ink-900 dark:bg-ink-100 border-ink-900 dark:border-ink-100'
+                        : 'bg-surface dark:bg-surface-dark border-ink-200 dark:border-ink-700'
+                    )}
+                  >
+                    <Text
+                      className={cn(
+                        'text-xs font-semibold',
+                        locked ? 'text-white dark:text-ink-900' : 'text-ink-700 dark:text-ink-300'
+                      )}
+                    >
+                      {m.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <Text className="text-[10px] text-ink-400 mt-1.5">
+              Asks for your PIN when opening that tab. Re-locks when you close the app.
+            </Text>
+          </View>
+        )}
 
         {hasPin && (
           <View className="py-3 border-b border-ink-100 dark:border-ink-800">
