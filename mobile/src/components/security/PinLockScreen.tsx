@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, Text } from 'react-native';
 import Animated, {
   FadeIn,
@@ -9,6 +9,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useSecurity } from '../../context/SecurityContext';
+import { useDatabase } from '../../context/DatabaseContext';
 import { Fingerprint, Delete, Lock } from 'lucide-react-native';
 import { PressableScale } from '../ui/PressableScale';
 import { spring, timing, useReducedMotion } from '../../utils/motion';
@@ -46,6 +47,26 @@ export const PinLockScreen: React.FC = () => {
   const [pin, setPin] = useState('');
   const [error, setError] = useState(false);
   const reduced = useReducedMotion();
+  const hasAutoPrompted = useRef(false);
+  const { db } = useDatabase();
+  // Defaults to on: biometrics are the fast path, and the keypad is always behind them.
+  const autoBiometrics = db.settings.biometricsEnabled !== false;
+
+  /**
+   * Offer the fingerprint immediately rather than making the user reach for it.
+   *
+   * Biometrics are the fast path and the PIN is the fallback, so the prompt comes up on
+   * its own whenever the hardware is enrolled. Guarded by a ref because this screen
+   * re-renders on every keypress and re-prompting mid-entry would fight the user; if they
+   * dismiss the sheet, the keypad is already behind it.
+   */
+  useEffect(() => {
+    if (!isBiometricsAvailable || !autoBiometrics || hasAutoPrompted.current) return;
+    hasAutoPrompted.current = true;
+    unlockWithBiometrics().catch(() => {
+      // Dismissed or failed — the PIN keypad is already on screen behind the prompt.
+    });
+  }, [isBiometricsAvailable, autoBiometrics, unlockWithBiometrics]);
 
   const shakeX = useSharedValue(0);
   const rowStyle = useAnimatedStyle(() => ({ transform: [{ translateX: shakeX.value }] }));

@@ -37,6 +37,12 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   useEffect(() => {
     const hydrate = () => {
       if (hasHydrated.current) return;
+      // Crucially, do NOT mark as hydrated before the database has actually loaded.
+      // A notification can arrive while the tables still hold defaults, and locking
+      // `light` in at that point is exactly how the saved theme went missing on some
+      // launches — the flag was set, so the real value was never read.
+      if (!dbEngine.getIsInitialized()) return;
+
       try {
         const stored = settingsRepository.get().theme;
         hasHydrated.current = true;
@@ -46,6 +52,9 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
     };
 
+    // Read immediately as well as on change: if the database finished loading before
+    // this provider mounted, there is no future notification left to wait for.
+    hydrate();
     const unsubscribe = dbEngine.subscribe(hydrate);
     return unsubscribe;
   }, []);

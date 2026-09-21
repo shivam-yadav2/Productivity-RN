@@ -51,6 +51,10 @@ export const SecurityProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   useEffect(() => {
     const hydrate = () => {
       if (hasHydrated.current) return;
+      // Same rule as the theme: never lock this in before the database has loaded, or a
+      // stored PIN is replaced by "no PIN" and the app opens unlocked.
+      if (!dbEngine.getIsInitialized()) return;
+
       try {
         const settings = settingsRepository.get();
         hasHydrated.current = true;
@@ -64,6 +68,8 @@ export const SecurityProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       }
     };
 
+    // Read now in case the database is already loaded, then keep listening.
+    hydrate();
     const unsubscribe = dbEngine.subscribe(hydrate);
 
     (async () => {
