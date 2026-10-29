@@ -2,7 +2,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, Pressable, useColorScheme, AppState } from 'react-native';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { Task, FocusMode } from '../../types';
-import { useDatabase } from '../../context/DatabaseContext';
+import { useDatabaseTables } from '../../context/DatabaseContext';
+import type { TableName } from '../../database/db';
 import { focusRepository } from '../../database/repositories/focusRepo';
 import { getTodayDateString, getCurrentTimeString } from '../../utils/date';
 import { audioService } from '../../services/audioService';
@@ -19,6 +20,9 @@ import { Play, Pause, RotateCcw } from 'lucide-react-native';
 import { cn } from '../../utils/cn';
 import { ink, inkText } from '../../utils/theme';
 
+/** Every table this component reads, directly or through the services it calls. */
+const TABLES: TableName[] = ['settings', 'tasks', 'focusSessions'];
+
 const KEEP_AWAKE_TAG = 'focus-timer';
 
 interface FocusTimerProps {
@@ -26,7 +30,7 @@ interface FocusTimerProps {
 }
 
 export const FocusTimer: React.FC<FocusTimerProps> = ({ initialTask }) => {
-  const { db } = useDatabase();
+  const db = useDatabaseTables(TABLES);
   const isDark = useColorScheme() === 'dark';
   const [mode, setMode] = useState<FocusMode>('FOCUS');
   const [selectedTask, setSelectedTask] = useState<Task | null>(initialTask || null);
@@ -247,10 +251,10 @@ export const FocusTimer: React.FC<FocusTimerProps> = ({ initialTask }) => {
   return (
     <View className="p-6 bg-surface dark:bg-surface-dark border border-ink-200 dark:border-ink-800 rounded-lg items-center">
       <View className="w-full flex-row justify-between items-center mb-6">
-        <Text className="text-xs uppercase tracking-wider text-ink-500 dark:text-ink-400 font-bold">
+        <Text className="text-xs uppercase tracking-wider text-ink-600 dark:text-ink-400 font-bold">
           Focus Timer
         </Text>
-        <Text className="text-[10px] uppercase font-semibold bg-ink-900 text-white dark:bg-ink-100 dark:text-ink-900 px-2 py-0.5 rounded">
+        <Text className="text-[11px] uppercase font-semibold bg-ink-900 text-white dark:bg-ink-100 dark:text-ink-900 px-2 py-0.5 rounded">
           {mode === 'FOCUS' ? 'FOCUS MODE' : mode === 'SHORT_BREAK' ? 'SHORT BREAK' : 'LONG BREAK'}
         </Text>
       </View>
@@ -268,7 +272,7 @@ export const FocusTimer: React.FC<FocusTimerProps> = ({ initialTask }) => {
         <Text className="text-6xl font-light tracking-tighter text-ink-900 dark:text-ink-100 mb-2 font-mono">
           {formattedTime}
         </Text>
-        <Text numberOfLines={1} className="text-xs text-ink-500 mb-6 font-medium">
+        <Text numberOfLines={1} className="text-xs text-ink-600 dark:text-ink-500 mb-6 font-medium">
           {selectedTask ? selectedTask.title : 'Deep work & mindfulness session'}
         </Text>
 
@@ -283,7 +287,7 @@ export const FocusTimer: React.FC<FocusTimerProps> = ({ initialTask }) => {
 
         {mode === 'FOCUS' && (
           <View className="w-full flex flex-col gap-1 mb-6">
-            <Text className="text-[10px] font-bold uppercase tracking-wider text-ink-500">
+            <Text className="text-[11px] font-bold uppercase tracking-wider text-ink-600 dark:text-ink-500">
               Linked Task:
             </Text>
             <Select

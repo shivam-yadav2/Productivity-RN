@@ -10,6 +10,7 @@ import { Select } from '../ui/Select';
 import { DateField } from '../ui/DateField';
 import { Trash2, Play } from 'lucide-react-native';
 import { audioService } from '../../services/audioService';
+import { snackbar } from '../../services/snackbar';
 import { cn } from '../../utils/cn';
 
 interface TaskDetailModalProps {
@@ -111,9 +112,11 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
 
   const handleDelete = () => {
     if (task) {
-      taskRepository.delete(task.id);
+      const deleted = task;
+      taskRepository.delete(deleted.id);
       audioService.triggerHaptic('light');
       onClose();
+      snackbar.showUndo('Task deleted', () => taskRepository.restore(deleted));
     }
   };
 

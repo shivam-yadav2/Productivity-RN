@@ -37,7 +37,7 @@ export const GoalSteps: React.FC<GoalStepsProps> = ({ goal }) => {
       <View className="flex-row items-center justify-between">
         <View className="flex-row items-center gap-1.5">
           <ListChecks size={12} color={ink[500]} />
-          <Text className="text-[10px] font-bold uppercase tracking-wider text-ink-500">
+          <Text className="text-[11px] font-bold uppercase tracking-wider text-ink-600 dark:text-ink-500">
             Steps{steps.length > 0 ? ` ${doneCount}/${steps.length}` : ''}
           </Text>
         </View>
@@ -57,7 +57,7 @@ export const GoalSteps: React.FC<GoalStepsProps> = ({ goal }) => {
             onChangeText={setDraft}
             onSubmitEditing={handleAdd}
             placeholder="e.g. Compare prices"
-            placeholderTextColor={ink[400]}
+            placeholderTextColor={ink[500]}
             autoFocus
             returnKeyType="done"
             className="flex-1 px-3 py-2 rounded-xl text-xs bg-surface dark:bg-surface-dark border border-ink-200 dark:border-ink-700 text-ink-900 dark:text-ink-100"
@@ -72,7 +72,7 @@ export const GoalSteps: React.FC<GoalStepsProps> = ({ goal }) => {
       )}
 
       {steps.length === 0 && !isAdding ? (
-        <Text className="text-[10px] text-ink-400">
+        <Text className="text-[11px] text-ink-600 dark:text-ink-400">
           Add what needs doing, not just what needs saving.
         </Text>
       ) : (
@@ -99,7 +99,7 @@ export const GoalSteps: React.FC<GoalStepsProps> = ({ goal }) => {
               className={cn(
                 'flex-1 text-xs',
                 step.done
-                  ? 'text-ink-400 line-through'
+                  ? 'text-ink-600 dark:text-ink-400 line-through'
                   : 'text-ink-800 dark:text-ink-200'
               )}
             >
@@ -112,7 +112,7 @@ export const GoalSteps: React.FC<GoalStepsProps> = ({ goal }) => {
               accessibilityLabel="Remove step"
               className="p-1 rounded-lg active:bg-ink-200/60 dark:active:bg-ink-700"
             >
-              <X size={12} color={ink[400]} />
+              <X size={12} color={ink[500]} />
             </Pressable>
           </View>
         ))

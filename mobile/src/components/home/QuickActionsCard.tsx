@@ -43,7 +43,11 @@ export const QuickActionsCard: React.FC<QuickActionsCardProps> = ({
         <Pressable
           key={key}
           onPress={handlers[key]}
+          accessibilityRole="button"
           accessibilityLabel={label}
+          // Four tiles share half the screen width, so they cannot grow to 44pt; the
+          // touch area is extended instead.
+          hitSlop={4}
           className="w-[38px] h-[38px] rounded-[13px] bg-accentPink items-center justify-center active:opacity-80"
         >
           <Icon size={17} color={accent.pink.deep} strokeWidth={2.3} />

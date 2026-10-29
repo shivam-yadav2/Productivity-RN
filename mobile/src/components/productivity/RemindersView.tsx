@@ -3,7 +3,8 @@ import { View, Text, Pressable, Alert, useColorScheme } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { AlarmClock, BellOff, Plus, Timer, Trash2, TriangleAlert } from 'lucide-react-native';
 import { Reminder, Routine, COUNTDOWN_PRESETS } from '../../types';
-import { useDatabase } from '../../context/DatabaseContext';
+import { useDatabaseTables } from '../../context/DatabaseContext';
+import type { TableName } from '../../database/db';
 import { reminderRepository } from '../../database/repositories/reminderRepo';
 import {
   scheduleReminder,
@@ -12,12 +13,16 @@ import {
   alarmPermissions,
 } from '../../services/reminderService';
 import { audioService } from '../../services/audioService';
+import { snackbar } from '../../services/snackbar';
 import { PressableScale } from '../ui/PressableScale';
 import { RoutinesSection } from '../routines/RoutinesSection';
-import { listItemEntering, listItemExiting, listItemLayout } from '../ui/listMotion';
+import { rowMotion } from '../ui/listMotion';
 import { useReducedMotion } from '../../utils/motion';
 import { ink, accent } from '../../utils/theme';
 import { cn } from '../../utils/cn';
+
+/** Every table this component reads, directly or through the services it calls. */
+const TABLES: TableName[] = ['reminders'];
 
 interface RemindersViewProps {
   onOpenNewReminder: () => void;
@@ -41,7 +46,7 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
   onSelectReminder,
   onRunRoutine,
 }) => {
-  const { db } = useDatabase();
+  const db = useDatabaseTables(TABLES);
   const isDark = useColorScheme() === 'dark';
   const reduced = useReducedMotion();
   const [busy, setBusy] = useState(false);
@@ -75,7 +80,8 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
       await scheduleReminder(created);
       audioService.playSuccessTone();
       audioService.triggerHaptic('success');
-      Alert.alert('Timer set', `You'll be woken at ${label}.`);
+      // A confirmation, not a decision, so it does not need an alert to dismiss.
+      snackbar.show(`Timer set. It will ring at ${label}.`);
     } catch (e: any) {
       Alert.alert('Could not set timer', e?.message || 'Please try again.');
     } finally {
@@ -128,7 +134,7 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
       <View className="flex flex-col gap-2">
         <View className="flex-row items-center gap-1.5">
           <Timer size={14} color={ink[500]} />
-          <Text className="text-[10px] font-bold uppercase tracking-wider text-ink-500">
+          <Text className="text-[11px] font-bold uppercase tracking-wider text-ink-600 dark:text-ink-500">
             Remind me in
           </Text>
         </View>
@@ -153,7 +159,7 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
       {/* Saved reminders */}
       <View className="flex flex-col gap-2">
         <View className="flex-row items-center justify-between">
-          <Text className="text-[10px] font-bold uppercase tracking-wider text-ink-500">
+          <Text className="text-[11px] font-bold uppercase tracking-wider text-ink-600 dark:text-ink-500">
             Reminders ({reminders.length})
           </Text>
           <Pressable
@@ -161,17 +167,17 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
             className="flex-row items-center gap-1 px-2 py-1 rounded-lg active:bg-ink-100 dark:active:bg-ink-800"
           >
             <Plus size={13} color={ink[500]} />
-            <Text className="text-xs font-semibold text-ink-500">New</Text>
+            <Text className="text-xs font-semibold text-ink-600 dark:text-ink-500">New</Text>
           </Pressable>
         </View>
 
         {reminders.length === 0 ? (
           <View className="py-10 px-5 items-center bg-ink-50 dark:bg-ink-800/30 rounded-3xl border border-ink-200/60 dark:border-ink-800">
-            <AlarmClock size={26} color={ink[400]} />
+            <AlarmClock size={26} color={ink[500]} />
             <Text className="text-xs font-semibold text-ink-900 dark:text-ink-100 mt-2.5">
               No reminders yet
             </Text>
-            <Text className="text-[11px] text-ink-500 text-center mt-1">
+            <Text className="text-[11px] text-ink-600 dark:text-ink-500 text-center mt-1">
               Use a quick timer above, or create one that repeats.
             </Text>
           </View>
@@ -179,9 +185,7 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
           reminders.map((reminder, index) => (
             <Animated.View
               key={reminder.id}
-              entering={reduced || index > 10 ? undefined : listItemEntering(index)}
-              exiting={reduced ? undefined : listItemExiting}
-              layout={reduced ? undefined : listItemLayout}
+              {...rowMotion(index, reduced)}
             >
               <Pressable
                 onPress={() => onSelectReminder(reminder)}
@@ -223,12 +227,12 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
                       'text-sm font-bold',
                       reminder.isEnabled
                         ? 'text-ink-900 dark:text-ink-100'
-                        : 'text-ink-400 dark:text-ink-500'
+                        : 'text-ink-600 dark:text-ink-500'
                     )}
                   >
                     {reminder.title}
                   </Text>
-                  <Text className="text-[11px] text-ink-500 mt-0.5" numberOfLines={1}>
+                  <Text className="text-[11px] text-ink-600 dark:text-ink-500 mt-0.5" numberOfLines={1}>
                     {describeSchedule(reminder)}
                     {reminder.style === 'NOTIFICATION' ? ' · silent' : ''}
                   </Text>
@@ -259,7 +263,7 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
                   className="p-1.5 rounded-lg active:bg-rose-50 dark:active:bg-rose-950/40"
                   accessibilityLabel="Delete reminder"
                 >
-                  <Trash2 size={15} color={ink[400]} />
+                  <Trash2 size={15} color={ink[500]} />
                 </Pressable>
               </Pressable>
             </Animated.View>

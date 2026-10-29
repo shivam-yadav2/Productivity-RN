@@ -3,6 +3,7 @@ import { View, Text, Pressable, ScrollView, useColorScheme } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ShieldCheck, WifiOff, Wallet, ArrowRight } from 'lucide-react-native';
 import { settingsRepository } from '../../database/repositories/settingsRepo';
+import { accountRepository } from '../../database/repositories/accountRepo';
 import { Logo } from '../ui/Logo';
 import { audioService } from '../../services/audioService';
 import { ink, accent } from '../../utils/theme';
@@ -35,6 +36,12 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onDone }) =>
 
   const handleStart = () => {
     settingsRepository.update({ currency, hasCompletedOnboarding: true });
+    // The starter Cash account is created before a currency has been chosen; give it the
+    // one just picked, or every amount entered into it would show in the wrong currency.
+    const { defaultAccountId } = settingsRepository.get();
+    if (defaultAccountId && accountRepository.getById(defaultAccountId)) {
+      accountRepository.update(defaultAccountId, { currency });
+    }
     audioService.playSuccessTone();
     onDone();
   };
@@ -53,7 +60,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onDone }) =>
       </View>
       <View className="flex-1">
         <Text className="text-sm font-bold text-ink-900 dark:text-ink-50">{title}</Text>
-        <Text className="text-xs text-ink-500 mt-0.5">{body}</Text>
+        <Text className="text-xs text-ink-600 dark:text-ink-500 mt-0.5">{body}</Text>
       </View>
     </View>
   );
@@ -74,7 +81,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onDone }) =>
           <Text className="font-jakarta-extrabold text-2xl text-ink-900 dark:text-ink-50 mt-4 tracking-tight">
             Personal
           </Text>
-          <Text className="text-sm text-ink-500 mt-1 text-center">
+          <Text className="text-sm text-ink-600 dark:text-ink-500 mt-1 text-center">
             Your money and your day, in one place.
           </Text>
         </View>
@@ -92,13 +99,13 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onDone }) =>
           />
           <Point
             icon={<Wallet size={17} color={accentText} />}
-            title="Starts with sample data"
-            body="A few example entries so nothing looks empty. Clear them any time from Settings."
+            title="Starts empty"
+            body="Only what you enter. Add your bank accounts under Finance → Accounts."
           />
         </View>
 
         <View className="mb-2">
-          <Text className="text-xs font-bold uppercase tracking-wider text-ink-500 mb-2.5">
+          <Text className="text-xs font-bold uppercase tracking-wider text-ink-600 dark:text-ink-500 mb-2.5">
             Your currency
           </Text>
           <View className="flex-row flex-wrap gap-2">
@@ -106,6 +113,8 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onDone }) =>
               <Pressable
                 key={c.code}
                 onPress={() => setCurrency(c.code)}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: currency === c.code }}
                 className={cn(
                   'px-4 py-2.5 rounded-2xl border',
                   currency === c.code
@@ -126,7 +135,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onDone }) =>
               </Pressable>
             ))}
           </View>
-          <Text className="text-[11px] text-ink-400 mt-2">
+          <Text className="text-[11px] text-ink-600 dark:text-ink-400 mt-2">
             You can change this later in Settings.
           </Text>
         </View>
@@ -135,6 +144,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onDone }) =>
       <View className="px-6 pb-4">
         <Pressable
           onPress={handleStart}
+          accessibilityRole="button"
           className="flex-row items-center justify-center gap-2 py-4 rounded-3xl bg-ink-900 dark:bg-ink-100 active:opacity-90"
         >
           <Text className="text-base font-bold text-white dark:text-ink-900">Get started</Text>

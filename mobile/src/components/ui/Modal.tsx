@@ -169,18 +169,21 @@ export const Modal: React.FC<ModalProps> = ({
       <View className="flex-row items-center justify-between">
         <View className="flex-1 pr-3">
           {title && (
-            <Text className="text-base font-semibold text-ink-900 dark:text-ink-100">{title}</Text>
+            <Text accessibilityRole="header" className="text-base font-semibold text-ink-900 dark:text-ink-100">
+              {title}
+            </Text>
           )}
           {description && (
-            <Text className="text-xs text-ink-500 dark:text-ink-400 mt-0.5">{description}</Text>
+            <Text className="text-xs text-ink-600 dark:text-ink-400 mt-0.5">{description}</Text>
           )}
         </View>
         <Pressable
           onPress={requestClose}
-          className="p-1.5 active:bg-ink-100 dark:active:bg-ink-800 rounded-lg"
-          accessibilityLabel="Close dialog"
+          className="w-[44px] h-[44px] -mr-2 items-center justify-center active:bg-ink-100 dark:active:bg-ink-800 rounded-full"
+          accessibilityRole="button"
+          accessibilityLabel="Close"
         >
-          <X size={20} color="#A79D8C" />
+          <X size={20} color={isDark ? '#A79D8C' : '#6B655D'} />
         </Pressable>
       </View>
     </View>

@@ -42,12 +42,12 @@ export const GUIDE_SECTIONS: GuideSection[] = [
       {
         id: 'tabs',
         title: 'The five tabs',
-        what: 'The floating bar at the bottom switches between the whole app: Home, Money, Productivity, Documents and Settings.',
+        what: 'The floating bar at the bottom switches between the whole app: Today, Money, Planner, Documents and Settings.',
         steps: [
-          'Tap any icon in the bottom bar to switch.',
-          'Home is the daily summary — balance, today’s tasks and habits, upcoming bills.',
+          'Tap any tab in the bottom bar to switch. On Android, Back returns to Today.',
+          'Today is the daily summary — balance, today’s tasks and habits, upcoming bills.',
           'Money holds the ledger, analytics, budgets and scheduled payments.',
-          'Productivity holds tasks, habits, notes and reminders.',
+          'Planner holds tasks, habits, notes and reminders.',
           'Documents stores files; Settings holds security, backups and preferences.',
         ],
         tip: 'Screens stay loaded after the first visit, so switching back is instant.',
@@ -55,9 +55,9 @@ export const GUIDE_SECTIONS: GuideSection[] = [
       {
         id: 'quick-capture',
         title: 'Quick capture bar',
-        what: 'A single line at the top of Home that turns typed text into an expense, income, task or note — no form.',
+        what: 'A single line at the top of Today that turns typed text into an expense, income, task or note — no form.',
         steps: [
-          'Tap the capture bar on Home.',
+          'Tap the capture bar on Today.',
           'Type naturally: “coffee 120” saves a ₹120 expense and guesses the category.',
           'Type “salary 50000” — words like salary, refund or credited make it income instead.',
           'Type “call plumber tomorrow 5pm” to create a task with a due date and time.',
@@ -70,7 +70,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         title: 'Search everything',
         what: 'One search across transactions, tasks, habits, notes and documents.',
         steps: [
-          'Tap the search icon in the header.',
+          'Tap the search icon at the top of any tab.',
           'Type any part of a name, note or amount.',
           'Tap a result to jump straight to it on its own screen.',
         ],
@@ -81,7 +81,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         what: 'Appearance, sounds and vibration are yours to set, and are remembered between launches.',
         steps: [
           'Open Settings.',
-          'Tap the sun/moon toggle to switch between light and dark.',
+          'Under Appearance, choose System to follow the phone, or Light or Dark to fix it.',
           'Turn Sound effects or Haptics off if you prefer the app silent.',
         ],
       },
@@ -98,7 +98,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         title: 'Add an expense, income or transfer',
         what: 'A full-screen sheet with its own keypad, so changing a field never makes the layout jump.',
         steps: [
-          'Tap the + button on Home, or the add button on the Money screen.',
+          'Tap an add tile under “Your day” on Today, or Expense, Income or Transfer on the Money tab.',
           'Type the amount on the keypad that is already open.',
           'Tap the Category row — the options appear in the same space, below the form.',
           'Tap Account to choose where the money moved, and When to change the date.',
@@ -109,7 +109,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
       {
         id: 'accounts',
         title: 'Accounts',
-        what: 'Cash, bank, card or wallet — each with its own balance, all adding up to the total on Home.',
+        what: 'Cash, bank, card or wallet — each with its own balance, all adding up to the total on Today.',
         steps: [
           'Open Settings and tap Manage accounts.',
           'Tap Add account, then give it a name, type and opening balance.',
@@ -141,12 +141,12 @@ export const GUIDE_SECTIONS: GuideSection[] = [
       {
         id: 'safe-to-spend',
         title: 'Safe to spend',
-        what: 'One number on Home: what you can spend today without breaking this month’s budgets or missing a scheduled bill.',
+        what: 'One number on Today: what you can spend today without breaking this month’s budgets or missing a scheduled bill.',
         steps: [
           'Add your accounts so the balance is real.',
           'Set budgets for the categories you want protected.',
           'Add your fixed bills as scheduled payments.',
-          'The figure on Home then updates itself as you spend.',
+          'The figure on Today then updates itself as you spend.',
         ],
       },
       {
@@ -170,7 +170,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
           'Set the next due date.',
           'The transaction is created for you the next time you open the app after that date.',
         ],
-        tip: 'Upcoming ones appear on Home before they are charged, so nothing arrives as a surprise.',
+        tip: 'Upcoming ones appear on Today before they are charged, so nothing arrives as a surprise.',
       },
       {
         id: 'goals',
@@ -242,7 +242,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
   },
   {
     id: 'productivity',
-    title: 'Productivity',
+    title: 'Planner',
     blurb: 'Tasks, habits, notes and deep work.',
     accent: 'blue',
     entries: [
@@ -251,8 +251,8 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         title: 'Tasks',
         what: 'A to-do list with priorities, due dates and subtasks.',
         steps: [
-          'Open Productivity and stay on the Tasks tab.',
-          'Type into the quick-add box at the top and add it.',
+          'Open Planner and stay on the Tasks tab.',
+          'Type into the quick-add box at the top and add it, or use New Task for the full form.',
           'Tap a task to set priority, due date, notes or subtasks.',
           'Tap the circle to complete it.',
           'Use All Tasks, Due Today, Priority and Completed to filter the list.',
@@ -263,7 +263,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         title: 'Habits',
         what: 'Things you want to do repeatedly, with a streak that counts the days you kept it up.',
         steps: [
-          'Open Productivity and tap the Habits tab.',
+          'Open Planner and tap the Habits tab.',
           'Add a habit, then give it a name and how often it should happen.',
           'Add one or more reminder times so the phone nudges you.',
           'Tap the habit each day you do it to keep the streak alive.',
@@ -275,7 +275,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         title: 'Focus timer',
         what: 'A full-screen work timer that keeps the screen on and the phone quiet while it runs.',
         steps: [
-          'Open Productivity and start Focus, or start it from a specific task.',
+          'Open Planner and start Focus, or start it from a specific task.',
           'Set the length and start it.',
           'Leave it running — the screen stays awake and Do Not Disturb takes over.',
           'Close the screen if you need to; the session keeps running and is waiting when you come back.',
@@ -287,18 +287,19 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         title: 'Notes',
         what: 'Plain, searchable notes for the things that are not tasks.',
         steps: [
-          'Open Productivity and tap the Notes tab.',
+          'Open Planner and tap the Notes tab.',
           'Add a note, write, and close — it saves as you go.',
           'Find it again from the Notes list or from global search.',
         ],
+        tip: 'Deleted a note or task by mistake? Tap Undo in the bar that appears at the bottom.',
       },
       {
         id: 'review',
         title: 'Weekly review',
-        what: 'A short digest on Home: what you spent, what you finished, and how the habits went.',
+        what: 'A short digest on Today: what you spent, what you finished, and how the habits went.',
         steps: [
           'Use the app through the week.',
-          'Read the review card on Home — it is worked out from your own data, and nothing is sent anywhere.',
+          'Read the review card on Today — it is worked out from your own data, and nothing is sent anywhere.',
         ],
       },
     ],
@@ -314,7 +315,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         title: 'Reminders',
         what: 'A one-off or repeating nudge, either a quiet notification or a full alarm.',
         steps: [
-          'Open Productivity and tap the Reminders tab.',
+          'Open Planner and tap the Reminders tab.',
           'Add a reminder and give it a name.',
           'Pick the time, and whether it repeats once, daily, on weekdays, or on days you choose.',
           'Choose the style: Notification for a quiet nudge, Alarm for a real one.',
@@ -337,7 +338,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         title: 'Night routine',
         what: 'An alarm with a checklist and a wind-down attached — the thing a plain alarm cannot do.',
         steps: [
-          'Open Productivity, tap the Reminders tab, and find Routines.',
+          'Open Planner, tap the Reminders tab, and find Routines.',
           'Create a routine, for example at 11:15 pm.',
           'Add the steps you want done before bed; suggestions are offered for the first one.',
           'Set the wind-down length — 30 minutes is a good default.',
@@ -414,7 +415,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
       {
         id: 'module-lock',
         title: 'Lock one section only',
-        what: 'Lock Finance, Productivity or Documents individually, so handing someone the phone is not all-or-nothing.',
+        what: 'Lock Money, Planner or Documents individually, so handing someone the phone is not all-or-nothing.',
         steps: [
           'Set a PIN first.',
           'In Settings, turn on the lock for the sections you want protected.',

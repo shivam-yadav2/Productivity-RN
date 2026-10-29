@@ -9,12 +9,16 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useSecurity } from '../../context/SecurityContext';
-import { useDatabase } from '../../context/DatabaseContext';
+import { useDatabaseTables } from '../../context/DatabaseContext';
+import type { TableName } from '../../database/db';
 import { Fingerprint, Delete, Lock } from 'lucide-react-native';
 import { PressableScale } from '../ui/PressableScale';
 import { spring, timing, useReducedMotion } from '../../utils/motion';
 import { audioService } from '../../services/audioService';
 import { cn } from '../../utils/cn';
+
+/** Every table this component reads, directly or through the services it calls. */
+const TABLES: TableName[] = ['settings'];
 
 /**
  * Colours are inline rather than Tailwind classes because this element carries a
@@ -48,7 +52,7 @@ export const PinLockScreen: React.FC = () => {
   const [error, setError] = useState(false);
   const reduced = useReducedMotion();
   const hasAutoPrompted = useRef(false);
-  const { db } = useDatabase();
+  const db = useDatabaseTables(TABLES);
   // Defaults to on: biometrics are the fast path, and the keypad is always behind them.
   const autoBiometrics = db.settings.biometricsEnabled !== false;
 
@@ -132,20 +136,29 @@ export const PinLockScreen: React.FC = () => {
         </View>
 
         <View className="items-center">
-          <Text className="text-lg font-bold text-ink-100">Private & Secured</Text>
+          <Text accessibilityRole="header" className="text-lg font-bold text-ink-100">Private & Secured</Text>
           <Text className="text-xs text-ink-400 mt-1">Enter your 4-digit PIN to access your data</Text>
         </View>
 
         {/* PIN Dots */}
         <Animated.View style={rowStyle}>
-          <View className="flex-row items-center gap-4 my-4">
+          <View
+            className="flex-row items-center gap-4 my-4"
+            accessible
+            accessibilityLabel={`${pin.length} of 4 digits entered`}
+          >
             {[0, 1, 2, 3].map((i) => (
               <PinDot key={i} filled={pin.length > i} error={error} reduced={reduced} />
             ))}
           </View>
         </Animated.View>
 
-        {error && <Text className="text-xs text-rose-400 font-semibold">Incorrect PIN</Text>}
+        {/* Announced as well as shown: the shake and red dots say nothing to a screen reader. */}
+        {error && (
+          <Text accessibilityLiveRegion="assertive" className="text-xs text-rose-400 font-semibold">
+            Incorrect PIN. Try again.
+          </Text>
+        )}
       </View>
 
       {/* Number Keypad */}
@@ -172,7 +185,7 @@ export const PinLockScreen: React.FC = () => {
               style={{ width: '30%' }}
               accessibilityLabel="Unlock with biometrics"
             >
-              <Fingerprint size={24} color="#A79D8C" />
+              <Fingerprint size={24} color="#8A8680" />
             </PressableScale>
           ) : (
             <View style={{ width: '30%' }} />
@@ -195,7 +208,7 @@ export const PinLockScreen: React.FC = () => {
             style={{ width: '30%' }}
             accessibilityLabel="Delete digit"
           >
-            <Delete size={24} color="#A79D8C" />
+            <Delete size={24} color="#8A8680" />
           </PressableScale>
         </View>
       </View>

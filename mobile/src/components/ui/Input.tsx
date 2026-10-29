@@ -18,7 +18,11 @@ export const Input = React.forwardRef<TextInput, InputProps>(
         )}
         <TextInput
           ref={ref}
-          placeholderTextColor="#A79D8C"
+          // The visible label is a sibling Text, which screen readers do not associate
+          // with the field on their own.
+          accessibilityLabel={label}
+          accessibilityHint={error || helperText}
+          placeholderTextColor="#8A8680"
           className={cn(
             'w-full px-3.5 py-2.5 rounded-xl text-sm bg-surface dark:bg-surface-dark border border-ink-300 dark:border-ink-700/80 text-ink-900 dark:text-ink-100',
             error && 'border-rose-500',
@@ -27,9 +31,11 @@ export const Input = React.forwardRef<TextInput, InputProps>(
           {...props}
         />
         {error ? (
-          <Text className="text-xs text-rose-500 font-medium">{error}</Text>
+          <Text accessibilityLiveRegion="polite" className="text-xs text-rose-600 dark:text-rose-400 font-medium">
+            {error}
+          </Text>
         ) : helperText ? (
-          <Text className="text-xs text-ink-500 dark:text-ink-400">{helperText}</Text>
+          <Text className="text-xs text-ink-600 dark:text-ink-400">{helperText}</Text>
         ) : null}
       </View>
     );

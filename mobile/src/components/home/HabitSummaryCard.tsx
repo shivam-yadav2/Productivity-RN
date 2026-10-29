@@ -29,7 +29,7 @@ export const HabitSummaryCard: React.FC<HabitSummaryCardProps> = ({
       className="rounded-[24px] bg-accentBlue-bg p-4"
     >
       <View className="self-start px-2.5 py-1 rounded-full bg-accentBlue">
-        <Text className="text-[10.5px] font-bold text-accentBlue-deep">
+        <Text className="text-[11px] font-bold text-accentBlue-deep">
           {habits.length > 0 ? `${doneToday}/${habits.length} done` : 'No habits'}
         </Text>
       </View>

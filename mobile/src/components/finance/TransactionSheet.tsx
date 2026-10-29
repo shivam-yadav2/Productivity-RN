@@ -12,7 +12,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { X, Check, ChevronRight, Calendar, Wallet, Tag, ArrowRight } from 'lucide-react-native';
 import { Transaction } from '../../types';
-import { useDatabase } from '../../context/DatabaseContext';
+import { useDatabaseTables } from '../../context/DatabaseContext';
+import type { TableName } from '../../database/db';
 import { financeService } from '../../services/financeService';
 import { toMinorUnits, SUPPORTED_CURRENCIES } from '../../utils/currency';
 import { getTodayDateString, getCurrentTimeString, formatDateDisplay } from '../../utils/date';
@@ -22,6 +23,9 @@ import { IconHelper } from '../ui/IconHelper';
 import { DateField } from '../ui/DateField';
 import { ink, accent } from '../../utils/theme';
 import { cn } from '../../utils/cn';
+
+/** Every table this component reads, directly or through the services it calls. */
+const TABLES: TableName[] = ['accounts', 'categories', 'settings'];
 
 type SheetType = 'EXPENSE' | 'INCOME' | 'TRANSFER';
 
@@ -53,7 +57,7 @@ export const TransactionSheet: React.FC<TransactionSheetProps> = ({
   onClose,
   initialTransaction,
 }) => {
-  const { db } = useDatabase();
+  const db = useDatabaseTables(TABLES);
   const isDark = useColorScheme() === 'dark';
   const isExpense = type === 'EXPENSE';
   const isTransfer = type === 'TRANSFER';
@@ -204,14 +208,14 @@ export const TransactionSheet: React.FC<TransactionSheetProps> = ({
       style={active ? { backgroundColor: isDark ? accentColor.deep : accentColor.bg } : undefined}
     >
       {icon}
-      <Text className="text-xs font-semibold text-ink-500 flex-1">{label}</Text>
+      <Text className="text-xs font-semibold text-ink-600 dark:text-ink-500 flex-1">{label}</Text>
       <Text
         numberOfLines={1}
         className="text-sm font-bold text-ink-900 dark:text-ink-100 max-w-[55%]"
       >
         {value}
       </Text>
-      <ChevronRight size={14} color={ink[400]} />
+      <ChevronRight size={14} color={ink[500]} />
     </Pressable>
   );
 
@@ -249,7 +253,7 @@ export const TransactionSheet: React.FC<TransactionSheetProps> = ({
         >
           {/* Amount — tapping it swaps the panel back to the keypad. */}
           <Pressable onPress={() => openPanel('amount')} className="items-center py-4">
-            <Text className="text-[11px] font-bold uppercase tracking-widest text-ink-400 mb-1">
+            <Text className="text-[11px] font-bold uppercase tracking-widest text-ink-600 dark:text-ink-400 mb-1">
               {isExpense ? 'Amount spent' : isTransfer ? 'Amount moved' : 'Amount received'}
             </Text>
             <View className="flex-row items-baseline">
@@ -280,7 +284,7 @@ export const TransactionSheet: React.FC<TransactionSheetProps> = ({
             onChangeText={setNote}
             onFocus={() => setPanel('note')}
             placeholder="What was this for?"
-            placeholderTextColor={ink[400]}
+            placeholderTextColor={ink[500]}
             className="px-4 py-3.5 rounded-2xl text-base bg-surface dark:bg-surface-dark border border-ink-200 dark:border-ink-800 text-ink-900 dark:text-ink-100"
           />
 
@@ -290,7 +294,7 @@ export const TransactionSheet: React.FC<TransactionSheetProps> = ({
                 selectedCategory ? (
                   <IconHelper name={selectedCategory.icon} size={16} color={selectedCategory.color} />
                 ) : (
-                  <Tag size={16} color={ink[400]} />
+                  <Tag size={16} color={ink[500]} />
                 )
               }
               label="Category"
@@ -301,7 +305,7 @@ export const TransactionSheet: React.FC<TransactionSheetProps> = ({
           )}
 
           <FieldRow
-            icon={<Wallet size={16} color={ink[400]} />}
+            icon={<Wallet size={16} color={ink[500]} />}
             label={isTransfer ? 'From' : 'Account'}
             value={selectedAccount?.name ?? 'Choose'}
             active={panel === 'account'}
@@ -310,7 +314,7 @@ export const TransactionSheet: React.FC<TransactionSheetProps> = ({
 
           {isTransfer && (
             <FieldRow
-              icon={<ArrowRight size={16} color={ink[400]} />}
+              icon={<ArrowRight size={16} color={ink[500]} />}
               label="To"
               value={db.accounts[toAccountId]?.name ?? 'Choose'}
               active={panel === 'toAccount'}
@@ -319,7 +323,7 @@ export const TransactionSheet: React.FC<TransactionSheetProps> = ({
           )}
 
           <FieldRow
-            icon={<Calendar size={16} color={ink[400]} />}
+            icon={<Calendar size={16} color={ink[500]} />}
             label="When"
             value={`${formatDateDisplay(date)}, ${time}`}
             active={panel === 'when'}
@@ -370,10 +374,10 @@ export const TransactionSheet: React.FC<TransactionSheetProps> = ({
                         <Text
                           numberOfLines={1}
                           className={cn(
-                            'text-[10px] mt-1 text-center',
+                            'text-[11px] mt-1 text-center',
                             selected
                               ? 'font-bold text-ink-900 dark:text-ink-100'
-                              : 'text-ink-500'
+                              : 'text-ink-600 dark:text-ink-500'
                           )}
                         >
                           {cat.name}

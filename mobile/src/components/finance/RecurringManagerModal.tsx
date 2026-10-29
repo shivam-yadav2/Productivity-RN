@@ -1,13 +1,15 @@
 import React, { useState } from 'react';
 import { View, Text, Pressable, ScrollView, Alert, Switch } from 'react-native';
 import { RecurringTransaction, RecurringFrequency, TransactionType } from '../../types';
-import { useDatabase } from '../../context/DatabaseContext';
+import { useDatabaseTables } from '../../context/DatabaseContext';
+import type { TableName } from '../../database/db';
 import { recurringRepository } from '../../database/repositories/recurringRepo';
 import { financeService } from '../../services/financeService';
 import { formatCurrency, toMinorUnits, toMajorUnits } from '../../utils/currency';
 import { getTodayDateString } from '../../utils/date';
 import { Modal } from '../ui/Modal';
-import { Button, buttonTextColor } from '../ui/Button';
+import { Button, buttonIconColor, buttonTextColor } from '../ui/Button';
+import { useTheme } from '../../context/ThemeContext';
 import { Input } from '../ui/Input';
 import { Select } from '../ui/Select';
 import { DateField } from '../ui/DateField';
@@ -17,6 +19,9 @@ import { audioService } from '../../services/audioService';
 import { notificationService } from '../../services/notificationService';
 import { cn } from '../../utils/cn';
 import { ink } from '../../utils/theme';
+
+/** Every table this component reads, directly or through the services it calls. */
+const TABLES: TableName[] = ['accounts', 'categories', 'recurringTransactions', 'settings'];
 
 const REMINDER_DAYS_OPTIONS: { label: string; value: string }[] = [
   { label: '1 day before', value: '1' },
@@ -37,7 +42,8 @@ const FREQUENCY_OPTIONS: { label: string; value: RecurringFrequency }[] = [
 ];
 
 export const RecurringManagerModal: React.FC<RecurringManagerModalProps> = ({ isOpen, onClose }) => {
-  const { db } = useDatabase();
+  const db = useDatabaseTables(TABLES);
+  const isDark = useTheme().resolvedTheme === 'dark';
   const [isCreating, setIsCreating] = useState(false);
 
   const [type, setType] = useState<TransactionType>('EXPENSE');
@@ -316,7 +322,11 @@ export const RecurringManagerModal: React.FC<RecurringManagerModalProps> = ({ is
                   Remind me before it's due
                 </Text>
               </View>
-              <Switch value={reminderEnabled} onValueChange={handleToggleReminder} />
+              <Switch
+                accessibilityLabel="Remind me before it's due"
+                value={reminderEnabled}
+                onValueChange={handleToggleReminder}
+              />
             </View>
 
             {reminderEnabled && (
@@ -349,17 +359,17 @@ export const RecurringManagerModal: React.FC<RecurringManagerModalProps> = ({ is
       ) : (
         <View className="flex-col gap-4">
           <View className="flex-row items-center justify-between">
-            <Text className="text-xs text-ink-500 font-medium">{recurringList.length} Scheduled Rules</Text>
+            <Text className="text-xs text-ink-600 dark:text-ink-500 font-medium">{recurringList.length} Scheduled Rules</Text>
             <Button size="sm" onPress={handleStartCreate}>
-              <Plus size={16} color="#ffffff" />
+              <Plus size={16} color={buttonIconColor('primary', isDark)} />
               <Text className={buttonTextColor.primary}>Add Rule</Text>
             </Button>
           </View>
 
           {recurringList.length === 0 ? (
             <View className="py-8 items-center bg-ink-50 dark:bg-ink-800/30 rounded-3xl border border-ink-200/60 dark:border-ink-800">
-              <Repeat size={32} color={ink[400]} />
-              <Text className="text-xs text-ink-500 mt-2 text-center px-4">
+              <Repeat size={32} color={ink[500]} />
+              <Text className="text-xs text-ink-600 dark:text-ink-500 mt-2 text-center px-4">
                 No recurring rules yet. Track Netflix, Rent, EMI, and Subscriptions.
               </Text>
             </View>
@@ -383,9 +393,9 @@ export const RecurringManagerModal: React.FC<RecurringManagerModalProps> = ({ is
                             {r.note || cat?.name || 'Recurring Payment'}
                           </Text>
                           <View className="flex-row items-center gap-1.5">
-                            <Text className="text-[11px] text-ink-500">{r.frequency}</Text>
-                            <Text className="text-[11px] text-ink-500">• {acc?.name || 'Account'}</Text>
-                            <Text className="text-[11px] text-ink-500">• Due: {r.nextDueDate}</Text>
+                            <Text className="text-[11px] text-ink-600 dark:text-ink-500">{r.frequency}</Text>
+                            <Text className="text-[11px] text-ink-600 dark:text-ink-500">• {acc?.name || 'Account'}</Text>
+                            <Text className="text-[11px] text-ink-600 dark:text-ink-500">• Due: {r.nextDueDate}</Text>
                             {r.reminderEnabled && <Bell size={11} color={ink[500]} />}
                           </View>
                         </View>
@@ -400,10 +410,10 @@ export const RecurringManagerModal: React.FC<RecurringManagerModalProps> = ({ is
                           <Text className={cn(buttonTextColor.secondary, 'text-[11px]')}>Log</Text>
                         </Button>
                         <Pressable onPress={() => handleStartEdit(r)} className="p-1.5 rounded-lg active:bg-ink-200/60 dark:active:bg-ink-700">
-                          <Pencil size={16} color={ink[400]} />
+                          <Pencil size={16} color={ink[500]} />
                         </Pressable>
                         <Pressable onPress={() => handleDelete(r.id)} className="p-1.5 rounded-lg active:bg-ink-200/60 dark:active:bg-ink-700">
-                          <Trash2 size={16} color={ink[400]} />
+                          <Trash2 size={16} color={ink[500]} />
                         </Pressable>
                       </View>
                     </View>

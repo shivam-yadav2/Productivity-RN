@@ -1,5 +1,129 @@
 import React from 'react';
-import * as LucideIcons from 'lucide-react-native';
+import {
+  AlarmClock,
+  Banknote,
+  BookOpen,
+  Brain,
+  Briefcase,
+  Building2,
+  Car,
+  CheckCircle2,
+  CheckSquare,
+  CircleDot,
+  Coffee,
+  Coins,
+  CreditCard,
+  Dumbbell,
+  File,
+  FileArchive,
+  FileSpreadsheet,
+  FileText,
+  Film,
+  Flame,
+  Fuel,
+  Gift,
+  GlassWater,
+  Goal,
+  GraduationCap,
+  Heart,
+  HeartPulse,
+  Home,
+  Image,
+  Landmark,
+  Laptop,
+  Moon,
+  Music,
+  PiggyBank,
+  Plane,
+  Receipt,
+  Repeat,
+  RotateCcw,
+  ShoppingBag,
+  ShoppingCart,
+  Smartphone,
+  Smile,
+  Sparkles,
+  StickyNote,
+  Sun,
+  Tag,
+  Target,
+  TrendingUp,
+  Trophy,
+  Tv,
+  Users,
+  Utensils,
+  UtensilsCrossed,
+  Video,
+  Wallet,
+} from 'lucide-react-native';
+import type { LucideIcon } from 'lucide-react-native';
+
+/**
+ * Every icon that can be stored by name in the user's data — category, account, goal,
+ * debt and habit icons, Money Manager import guesses, document types, search results.
+ *
+ * This used to be `import * as LucideIcons` and a lookup by name, which pulled all ~1,900
+ * icons into the bundle and ran every one of them at launch (a fifth of the app's
+ * JavaScript) for the sixty or so that can actually appear. When adding an icon to any
+ * picker list or default, add it here too; an unknown name falls back to `CircleDot`.
+ */
+const ICONS: Record<string, LucideIcon> = {
+  AlarmClock,
+  Banknote,
+  BookOpen,
+  Brain,
+  Briefcase,
+  Building2,
+  Car,
+  CheckCircle2,
+  CheckSquare,
+  CircleDot,
+  Coffee,
+  Coins,
+  CreditCard,
+  Dumbbell,
+  File,
+  FileArchive,
+  FileSpreadsheet,
+  FileText,
+  Film,
+  Flame,
+  Fuel,
+  Gift,
+  GlassWater,
+  Goal,
+  GraduationCap,
+  Heart,
+  HeartPulse,
+  Home,
+  Image,
+  Landmark,
+  Laptop,
+  Moon,
+  Music,
+  PiggyBank,
+  Plane,
+  Receipt,
+  Repeat,
+  RotateCcw,
+  ShoppingBag,
+  ShoppingCart,
+  Smartphone,
+  Smile,
+  Sparkles,
+  StickyNote,
+  Sun,
+  Tag,
+  Target,
+  TrendingUp,
+  Trophy,
+  Tv,
+  Users,
+  Utensils,
+  UtensilsCrossed,
+  Video,
+  Wallet,
+};
 
 interface IconHelperProps {
   name: string;
@@ -8,6 +132,6 @@ interface IconHelperProps {
 }
 
 export const IconHelper: React.FC<IconHelperProps> = ({ name, size = 20, color = '#8A8680' }) => {
-  const IconComponent = (LucideIcons as any)[name] || LucideIcons.CircleDot;
+  const IconComponent = ICONS[name] || CircleDot;
   return <IconComponent size={size} color={color} />;
 };

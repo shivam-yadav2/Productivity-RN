@@ -1,10 +1,14 @@
 import React, { useMemo } from 'react';
 import { View, Text, useColorScheme } from 'react-native';
 import { Users } from 'lucide-react-native';
-import { useDatabase } from '../../context/DatabaseContext';
+import { useDatabaseTables } from '../../context/DatabaseContext';
+import type { TableName } from '../../database/db';
 import { getPeopleWhoOwe, getTotalOwedMinor } from '../../services/splitService';
 import { formatCurrency } from '../../utils/currency';
 import { ink, accent } from '../../utils/theme';
+
+/** Every table this component reads, directly or through the services it calls. */
+const TABLES: TableName[] = ['transactions', 'settings'];
 
 /**
  * Money other people owe, rolled up per person across every split bill.
@@ -13,7 +17,7 @@ import { ink, accent } from '../../utils/theme';
  * screen that is already a stack of summaries.
  */
 export const OwedToYouCard: React.FC = () => {
-  const { db } = useDatabase();
+  const db = useDatabaseTables(TABLES);
   const isDark = useColorScheme() === 'dark';
   const currency = db.settings.currency || 'INR';
 
@@ -58,7 +62,7 @@ export const OwedToYouCard: React.FC = () => {
               {person.name}
             </Text>
             <View className="flex-row items-center gap-2 shrink-0">
-              <Text className="text-[10px]" style={{ color: mutedColor }}>
+              <Text className="text-[11px]" style={{ color: mutedColor }}>
                 {person.billCount} {person.billCount === 1 ? 'bill' : 'bills'}
               </Text>
               <Text className="font-mono text-[11px] font-bold" style={{ color: textColor }}>
@@ -69,7 +73,7 @@ export const OwedToYouCard: React.FC = () => {
         ))}
       </View>
 
-      <Text className="text-[10px]" style={{ color: mutedColor }}>
+      <Text className="text-[11px]" style={{ color: mutedColor }}>
         Tick people off from the transaction they owe on.
       </Text>
     </View>

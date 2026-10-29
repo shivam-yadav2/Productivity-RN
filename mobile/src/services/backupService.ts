@@ -7,6 +7,7 @@ import { BackupData } from '../types';
 import { toMajorUnits } from '../utils/currency';
 import { getTodayDateString } from '../utils/date';
 import { unscheduleAllReminders, syncAllReminders } from './reminderService';
+import { compareKeys } from '../utils/compare';
 
 async function writeAndShare(filename: string, content: string, mimeType: string): Promise<void> {
   const file = new File(Paths.cache, filename);
@@ -64,7 +65,7 @@ export const backupService = {
 
   async exportTransactionsCSV(): Promise<void> {
     const db = dbEngine.getTables();
-    const transactions = Object.values(db.transactions).sort((a, b) => b.date.localeCompare(a.date));
+    const transactions = Object.values(db.transactions).sort((a, b) => compareKeys(b.date, a.date));
 
     const headers = [
       'ID',

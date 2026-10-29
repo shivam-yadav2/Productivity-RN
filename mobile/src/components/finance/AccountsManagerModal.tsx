@@ -1,17 +1,21 @@
 import React, { useState } from 'react';
 import { View, Text, Pressable, ScrollView } from 'react-native';
 import { Account, AccountType } from '../../types';
-import { useDatabase } from '../../context/DatabaseContext';
+import { useDatabaseTables } from '../../context/DatabaseContext';
+import type { TableName } from '../../database/db';
 import { useTheme } from '../../context/ThemeContext';
 import { accountRepository } from '../../database/repositories/accountRepo';
 import { formatCurrency, toMinorUnits, toMajorUnits } from '../../utils/currency';
 import { Modal } from '../ui/Modal';
-import { Button, buttonTextColor } from '../ui/Button';
+import { Button, buttonIconColor, buttonTextColor } from '../ui/Button';
 import { Input } from '../ui/Input';
 import { Select } from '../ui/Select';
 import { IconHelper } from '../ui/IconHelper';
 import { Plus, Edit2, Archive, Check } from 'lucide-react-native';
 import { audioService } from '../../services/audioService';
+
+/** Every table this component reads, directly or through the services it calls. */
+const TABLES: TableName[] = ['accounts'];
 
 interface AccountsManagerModalProps {
   isOpen: boolean;
@@ -32,7 +36,7 @@ const ACCOUNT_TYPE_OPTIONS: { label: string; value: AccountType }[] = [
 ];
 
 export const AccountsManagerModal: React.FC<AccountsManagerModalProps> = ({ isOpen, onClose }) => {
-  const { db } = useDatabase();
+  const db = useDatabaseTables(TABLES);
   const { resolvedTheme } = useTheme();
   const selectedAccentColor = resolvedTheme === 'dark' ? '#18161D' : '#ffffff';
   const [isCreating, setIsCreating] = useState(false);
@@ -187,9 +191,9 @@ export const AccountsManagerModal: React.FC<AccountsManagerModalProps> = ({ isOp
       ) : (
         <View className="flex-col gap-4">
           <View className="flex-row items-center justify-between">
-            <Text className="text-xs text-ink-500 font-medium">{accounts.length} Total Accounts</Text>
+            <Text className="text-xs text-ink-600 dark:text-ink-500 font-medium">{accounts.length} Total Accounts</Text>
             <Button size="sm" onPress={handleStartCreate}>
-              <Plus size={16} color="#ffffff" />
+              <Plus size={16} color={buttonIconColor('primary', resolvedTheme === 'dark')} />
               <Text className={buttonTextColor.primary}>Add Account</Text>
             </Button>
           </View>
@@ -216,7 +220,7 @@ export const AccountsManagerModal: React.FC<AccountsManagerModalProps> = ({ isOp
                         </Text>
                         {!acc.isActive && (
                           <View className="px-1.5 py-0.5 bg-ink-200 dark:bg-ink-700 rounded">
-                            <Text className="text-[10px] text-ink-600 dark:text-ink-400">Archived</Text>
+                            <Text className="text-[11px] text-ink-600 dark:text-ink-400">Archived</Text>
                           </View>
                         )}
                       </View>

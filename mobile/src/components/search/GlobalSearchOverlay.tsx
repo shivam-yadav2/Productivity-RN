@@ -1,12 +1,16 @@
-import React, { useMemo, useState } from 'react';
+import React, { useDeferredValue, useMemo, useState } from 'react';
 import { Modal, View, Text, TextInput, Pressable, FlatList } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Search, X, ArrowLeft } from 'lucide-react-native';
-import { useDatabase } from '../../context/DatabaseContext';
+import { useDatabaseTables } from '../../context/DatabaseContext';
+import type { TableName } from '../../database/db';
 import { searchAll, SearchResult } from '../../services/searchService';
 import { getDocumentIconName } from '../../services/documentStorage';
 import { IconHelper } from '../ui/IconHelper';
 import { ink } from '../../utils/theme';
+
+/** Every table this component reads, directly or through the services it calls. */
+const TABLES: TableName[] = ['transactions', 'tasks', 'habits', 'documents', 'notes', 'savingsGoals', 'debts', 'reminders', 'categories', 'accounts', 'settings'];
 
 interface GlobalSearchOverlayProps {
   isOpen: boolean;
@@ -51,12 +55,15 @@ export const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({
   onClose,
   onSelectResult,
 }) => {
-  const { db } = useDatabase();
+  const db = useDatabaseTables(TABLES);
   const [query, setQuery] = useState('');
 
+  // The input updates on every keystroke; the search over every table runs at a lower
+  // priority behind it, so typing never waits on it.
+  const deferredQuery = useDeferredValue(query);
   const results = useMemo(
-    () => searchAll(query, db.settings.currency || 'INR'),
-    [query, db]
+    () => searchAll(deferredQuery, db.settings.currency || 'INR'),
+    [deferredQuery, db]
   );
 
   const handleClose = () => {
@@ -80,7 +87,7 @@ export const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({
               value={query}
               onChangeText={setQuery}
               placeholder="Search transactions, tasks, habits, documents, notes..."
-              placeholderTextColor={ink[400]}
+              placeholderTextColor={ink[500]}
               autoFocus
               className="w-full pl-9 pr-8 py-2.5 text-sm bg-ink-100 dark:bg-ink-900 border border-ink-200 dark:border-ink-800 rounded-xl text-ink-900 dark:text-ink-100"
             />
@@ -112,7 +119,7 @@ export const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({
                 <Text numberOfLines={1} className="text-sm font-semibold text-ink-900 dark:text-ink-100">
                   {item.title}
                 </Text>
-                <Text numberOfLines={1} className="text-xs text-ink-500 dark:text-ink-400">
+                <Text numberOfLines={1} className="text-xs text-ink-600 dark:text-ink-400">
                   {TYPE_LABEL[item.type]} • {item.subtitle}
                 </Text>
               </View>
@@ -121,11 +128,11 @@ export const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({
           ListEmptyComponent={
             query.trim() ? (
               <View className="py-12 items-center">
-                <Text className="text-xs text-ink-500 text-center">No results for "{query.trim()}".</Text>
+                <Text className="text-xs text-ink-600 dark:text-ink-500 text-center">No results for "{query.trim()}".</Text>
               </View>
             ) : (
               <View className="py-12 items-center">
-                <Text className="text-xs text-ink-500 text-center">
+                <Text className="text-xs text-ink-600 dark:text-ink-500 text-center">
                   Search across transactions, tasks, habits, documents, and notes.
                 </Text>
               </View>

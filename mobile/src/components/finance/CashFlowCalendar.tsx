@@ -1,12 +1,16 @@
 import React, { useMemo, useState } from 'react';
 import { View, Text, Pressable, useColorScheme } from 'react-native';
 import { ChevronLeft, ChevronRight } from 'lucide-react-native';
-import { useDatabase } from '../../context/DatabaseContext';
+import { useDatabaseTables } from '../../context/DatabaseContext';
+import type { TableName } from '../../database/db';
 import { getMonthCashFlow, DayFlow } from '../../services/insightsService';
 import { formatCurrency } from '../../utils/currency';
 import { getMonthYearKey, shiftMonthKey, formatMonthYearShort } from '../../utils/date';
 import { ink, accent } from '../../utils/theme';
 import { cn } from '../../utils/cn';
+
+/** Every table this component reads, directly or through the services it calls. */
+const TABLES: TableName[] = ['transactions', 'recurringTransactions', 'settings'];
 
 const WEEKDAY_LABELS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
@@ -17,7 +21,7 @@ const WEEKDAY_LABELS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
  * show you.
  */
 export const CashFlowCalendar: React.FC = () => {
-  const { db } = useDatabase();
+  const db = useDatabaseTables(TABLES);
   const isDark = useColorScheme() === 'dark';
   const [monthKey, setMonthKey] = useState(() => getMonthYearKey());
   const [selected, setSelected] = useState<DayFlow | null>(null);
@@ -89,7 +93,7 @@ export const CashFlowCalendar: React.FC = () => {
         {WEEKDAY_LABELS.map((label, i) => (
           <Text
             key={i}
-            className="flex-1 text-center text-[10px] font-bold text-ink-400"
+            className="flex-1 text-center text-[11px] font-bold text-ink-600 dark:text-ink-400"
           >
             {label}
           </Text>
@@ -119,8 +123,8 @@ export const CashFlowCalendar: React.FC = () => {
             >
               <Text
                 className={cn(
-                  'text-[10px] font-bold',
-                  day.isFuture ? 'text-ink-400' : 'text-ink-900 dark:text-ink-100'
+                  'text-[11px] font-bold',
+                  day.isFuture ? 'text-ink-600 dark:text-ink-400' : 'text-ink-900 dark:text-ink-100'
                 )}
               >
                 {day.dayOfMonth}
@@ -158,12 +162,12 @@ export const CashFlowCalendar: React.FC = () => {
               </Text>
             )}
             {selected.inMinor === 0 && selected.outMinor === 0 && selected.upcomingBillMinor === 0 && (
-              <Text className="text-[11px] text-ink-400">Nothing</Text>
+              <Text className="text-[11px] text-ink-600 dark:text-ink-400">Nothing</Text>
             )}
           </View>
         </View>
       ) : (
-        <Text className="text-[10px] text-ink-400">
+        <Text className="text-[11px] text-ink-600 dark:text-ink-400">
           Tap a day for detail. Orange dot marks a scheduled bill.
         </Text>
       )}

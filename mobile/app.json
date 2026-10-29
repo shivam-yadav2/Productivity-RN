@@ -28,6 +28,7 @@
       "bundler": "metro"
     },
     "plugins": [
+      ["./plugins/withAsyncStorageSize", { "sizeMB": 64 }],
       "expo-audio",
       "expo-sharing",
       "expo-local-authentication",

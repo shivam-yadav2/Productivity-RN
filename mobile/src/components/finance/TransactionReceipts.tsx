@@ -2,7 +2,8 @@ import React, { useMemo, useState } from 'react';
 import { View, Text, Pressable, Alert, ActivityIndicator } from 'react-native';
 import { Paperclip, Plus, X } from 'lucide-react-native';
 import { Transaction, AppDocument } from '../../types';
-import { useDatabase } from '../../context/DatabaseContext';
+import { useDatabaseTables } from '../../context/DatabaseContext';
+import type { TableName } from '../../database/db';
 import { getReceipts, attachReceipt, detachReceipt } from '../../services/receiptService';
 import { getDocumentIconName, shareDocument } from '../../services/documentStorage';
 import { DocumentPreviewModal } from '../documents/DocumentPreviewModal';
@@ -10,13 +11,16 @@ import { IconHelper } from '../ui/IconHelper';
 import { audioService } from '../../services/audioService';
 import { ink } from '../../utils/theme';
 
+/** Every table this component reads, directly or through the services it calls. */
+const TABLES: TableName[] = ['documents', 'transactions'];
+
 interface TransactionReceiptsProps {
   transaction: Transaction;
 }
 
 /** Receipts attached to a transaction — add, preview, or unlink. */
 export const TransactionReceipts: React.FC<TransactionReceiptsProps> = ({ transaction }) => {
-  const { db } = useDatabase();
+  const db = useDatabaseTables(TABLES);
   const [isAttaching, setIsAttaching] = useState(false);
   const [previewing, setPreviewing] = useState<AppDocument | null>(null);
 
@@ -68,7 +72,7 @@ export const TransactionReceipts: React.FC<TransactionReceiptsProps> = ({ transa
       <View className="flex-row items-center justify-between">
         <View className="flex-row items-center gap-1.5">
           <Paperclip size={14} color={ink[500]} />
-          <Text className="text-[10px] font-bold uppercase tracking-wider text-ink-500">
+          <Text className="text-[11px] font-bold uppercase tracking-wider text-ink-600 dark:text-ink-500">
             Receipts {receipts.length > 0 && `(${receipts.length})`}
           </Text>
         </View>
@@ -82,14 +86,14 @@ export const TransactionReceipts: React.FC<TransactionReceiptsProps> = ({ transa
           ) : (
             <Plus size={13} color={ink[500]} />
           )}
-          <Text className="text-xs font-semibold text-ink-500">
+          <Text className="text-xs font-semibold text-ink-600 dark:text-ink-500">
             {isAttaching ? 'Adding…' : 'Attach'}
           </Text>
         </Pressable>
       </View>
 
       {receipts.length === 0 ? (
-        <Text className="text-[11px] text-ink-400">
+        <Text className="text-[11px] text-ink-600 dark:text-ink-400">
           Attach a photo or PDF of the receipt to keep it with this entry.
         </Text>
       ) : (
@@ -124,7 +128,7 @@ export const TransactionReceipts: React.FC<TransactionReceiptsProps> = ({ transa
                 accessibilityLabel="Remove receipt"
                 className="p-1 rounded-lg active:bg-ink-200/60 dark:active:bg-ink-700"
               >
-                <X size={14} color={ink[400]} />
+                <X size={14} color={ink[500]} />
               </Pressable>
             </View>
           ))}

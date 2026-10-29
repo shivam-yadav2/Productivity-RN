@@ -1,5 +1,6 @@
 import { dbEngine } from '../db';
 import { Reminder, ReminderRepeat, ReminderStyle } from '../../types';
+import { compareKeys } from '../../utils/compare';
 
 export const reminderRepository = {
   getAll(): Reminder[] {
@@ -7,7 +8,7 @@ export const reminderRepository = {
     return Object.values(db.reminders).sort((a, b) => {
       // Enabled first, then by time of day, so the next thing to fire reads at the top.
       if (a.isEnabled !== b.isEnabled) return a.isEnabled ? -1 : 1;
-      return a.time.localeCompare(b.time);
+      return compareKeys(a.time, b.time);
     });
   },
 

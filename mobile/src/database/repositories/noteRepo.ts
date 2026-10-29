@@ -1,5 +1,6 @@
 import { dbEngine } from '../db';
 import { Note } from '../../types';
+import { compareKeys } from '../../utils/compare';
 
 export const noteRepository = {
   getAll(): Note[] {
@@ -7,7 +8,7 @@ export const noteRepository = {
     return Object.values(db.notes).sort((a, b) => {
       if (a.pinned && !b.pinned) return -1;
       if (!a.pinned && b.pinned) return 1;
-      return b.updatedAt.localeCompare(a.updatedAt);
+      return compareKeys(b.updatedAt, a.updatedAt);
     });
   },
 
@@ -66,6 +67,13 @@ export const noteRepository = {
   delete(id: string): void {
     dbEngine.runTransaction((db) => {
       delete db.notes[id];
+    });
+  },
+
+  /** Puts back a note exactly as it was before `delete` — what "Undo" calls. */
+  restore(note: Note): void {
+    dbEngine.runTransaction((db) => {
+      db.notes[note.id] = note;
     });
   },
 };

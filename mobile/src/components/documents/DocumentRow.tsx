@@ -6,7 +6,8 @@ import { AppDocument } from '../../types';
 import { IconHelper } from '../ui/IconHelper';
 import { getDocumentIconName } from '../../services/documentStorage';
 import { formatDateDisplay } from '../../utils/date';
-import { listItemEntering, listItemExiting, listItemLayout } from '../ui/listMotion';
+import { rowMotion } from '../ui/listMotion';
+import { useReducedMotion } from '../../utils/motion';
 
 interface DocumentRowProps {
   document: AppDocument;
@@ -23,13 +24,12 @@ function formatFileSize(bytes: number): string {
 }
 
 export const DocumentRow: React.FC<DocumentRowProps> = ({ document, index, onPress, onRename, onDelete }) => {
+  const reduced = useReducedMotion();
   const iconName = getDocumentIconName(document.mimeType, document.originalFileName);
 
   return (
     <Animated.View
-      entering={listItemEntering(index)}
-      exiting={listItemExiting}
-      layout={listItemLayout}
+      {...rowMotion(index, reduced)}
     >
       <Pressable
         onPress={onPress}
@@ -44,7 +44,7 @@ export const DocumentRow: React.FC<DocumentRowProps> = ({ document, index, onPre
             <Text numberOfLines={1} className="text-sm font-semibold text-ink-900 dark:text-ink-100">
               {document.name}
             </Text>
-            <Text className="text-xs font-medium text-ink-500 dark:text-ink-400">
+            <Text className="text-xs font-medium text-ink-600 dark:text-ink-400">
               {formatFileSize(document.sizeBytes)} • {formatDateDisplay(document.createdAt.split('T')[0])}
             </Text>
           </View>
@@ -55,7 +55,7 @@ export const DocumentRow: React.FC<DocumentRowProps> = ({ document, index, onPre
             <Edit2 size={16} color="#8A8680" />
           </Pressable>
           <Pressable onPress={onDelete} className="p-1.5 active:bg-rose-100 dark:active:bg-rose-950/60 rounded-lg">
-            <Trash2 size={16} color="#A79D8C" />
+            <Trash2 size={16} color="#8A8680" />
           </Pressable>
         </View>
       </Pressable>

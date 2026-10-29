@@ -1,16 +1,20 @@
 import React, { useState } from 'react';
 import { View, Text, Pressable, ScrollView } from 'react-native';
 import { Category, CategoryType } from '../../types';
-import { useDatabase } from '../../context/DatabaseContext';
+import { useDatabaseTables } from '../../context/DatabaseContext';
+import type { TableName } from '../../database/db';
 import { useTheme } from '../../context/ThemeContext';
 import { categoryRepository } from '../../database/repositories/categoryRepo';
 import { Modal } from '../ui/Modal';
-import { Button, buttonTextColor } from '../ui/Button';
+import { Button, buttonIconColor, buttonTextColor } from '../ui/Button';
 import { Input } from '../ui/Input';
 import { IconHelper } from '../ui/IconHelper';
 import { Plus, Edit2, Archive, Check } from 'lucide-react-native';
 import { audioService } from '../../services/audioService';
 import { cn } from '../../utils/cn';
+
+/** Every table this component reads, directly or through the services it calls. */
+const TABLES: TableName[] = ['categories'];
 
 interface CategoryManagerModalProps {
   isOpen: boolean;
@@ -31,7 +35,7 @@ const CATEGORY_COLORS = [
 ];
 
 export const CategoryManagerModal: React.FC<CategoryManagerModalProps> = ({ isOpen, onClose }) => {
-  const { db } = useDatabase();
+  const db = useDatabaseTables(TABLES);
   const { resolvedTheme } = useTheme();
   const selectedAccentColor = resolvedTheme === 'dark' ? '#18161D' : '#ffffff';
   const [activeTab, setActiveTab] = useState<CategoryType>('EXPENSE');
@@ -180,7 +184,7 @@ export const CategoryManagerModal: React.FC<CategoryManagerModalProps> = ({ isOp
               <Text
                 className={cn(
                   'text-xs font-semibold',
-                  activeTab === 'EXPENSE' ? 'text-ink-900 dark:text-ink-100' : 'text-ink-500'
+                  activeTab === 'EXPENSE' ? 'text-ink-900 dark:text-ink-100' : 'text-ink-600 dark:text-ink-500'
                 )}
               >
                 Expense Categories
@@ -196,7 +200,7 @@ export const CategoryManagerModal: React.FC<CategoryManagerModalProps> = ({ isOp
               <Text
                 className={cn(
                   'text-xs font-semibold',
-                  activeTab === 'INCOME' ? 'text-ink-900 dark:text-ink-100' : 'text-ink-500'
+                  activeTab === 'INCOME' ? 'text-ink-900 dark:text-ink-100' : 'text-ink-600 dark:text-ink-500'
                 )}
               >
                 Income Categories
@@ -205,9 +209,9 @@ export const CategoryManagerModal: React.FC<CategoryManagerModalProps> = ({ isOp
           </View>
 
           <View className="flex-row items-center justify-between mt-1">
-            <Text className="text-xs text-ink-500 font-medium">{categories.length} Categories</Text>
+            <Text className="text-xs text-ink-600 dark:text-ink-500 font-medium">{categories.length} Categories</Text>
             <Button size="sm" onPress={handleStartCreate}>
-              <Plus size={16} color="#ffffff" />
+              <Plus size={16} color={buttonIconColor('primary', resolvedTheme === 'dark')} />
               <Text className={buttonTextColor.primary}>Add Category</Text>
             </Button>
           </View>
@@ -231,14 +235,14 @@ export const CategoryManagerModal: React.FC<CategoryManagerModalProps> = ({ isOp
                         {cat.name}
                       </Text>
                       {cat.isArchived && (
-                        <Text className="text-[10px] text-amber-600 font-medium">Archived</Text>
+                        <Text className="text-[11px] text-amber-600 font-medium">Archived</Text>
                       )}
                     </View>
                   </View>
 
                   <View className="flex-row items-center gap-1 shrink-0">
                     <Pressable onPress={() => handleStartEdit(cat)} className="p-1 rounded active:bg-ink-200/60 dark:active:bg-ink-700/60">
-                      <Edit2 size={14} color="#A79D8C" />
+                      <Edit2 size={14} color="#8A8680" />
                     </Pressable>
                     <Pressable onPress={() => handleToggleArchive(cat)} className="p-1 rounded active:bg-ink-200/60 dark:active:bg-ink-700/60">
                       <Archive size={14} color={cat.isArchived ? '#16a34a' : '#A79D8C'} />

@@ -1,12 +1,13 @@
 import { dbEngine } from '../db';
 import { FocusSession, SessionType } from '../../types';
 import { getTodayDateString } from '../../utils/date';
+import { compareKeys } from '../../utils/compare';
 
 export const focusRepository = {
   getAll(): FocusSession[] {
     const db = dbEngine.getTables();
     return Object.values(db.focusSessions).sort((a, b) =>
-      b.timestamp.localeCompare(a.timestamp)
+      compareKeys(b.timestamp, a.timestamp)
     );
   },
 

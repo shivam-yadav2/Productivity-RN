@@ -1,18 +1,20 @@
 import { dbEngine } from '../db';
 import { Transaction, TransactionFilter, TransactionType } from '../../types';
 import { getCurrentTimeString, getTodayDateString } from '../../utils/date';
+import { compareKeys } from '../../utils/compare';
+
+/** Newest first: by date, then time, then creation. */
+function newestFirst(a: Transaction, b: Transaction): number {
+  if (b.date !== a.date) return compareKeys(b.date, a.date);
+  const timeB = b.time || '00:00';
+  const timeA = a.time || '00:00';
+  if (timeB !== timeA) return compareKeys(timeB, timeA);
+  return compareKeys(b.createdAt, a.createdAt);
+}
 
 export const transactionRepository = {
   getAll(): Transaction[] {
-    const db = dbEngine.getTables();
-    return Object.values(db.transactions).sort((a, b) => {
-      // Sort newest first by date then time/created
-      if (b.date !== a.date) return b.date.localeCompare(a.date);
-      const timeB = b.time || '00:00';
-      const timeA = a.time || '00:00';
-      if (timeB !== timeA) return timeB.localeCompare(timeA);
-      return b.createdAt.localeCompare(a.createdAt);
-    });
+    return Object.values(dbEngine.getTables().transactions).sort(newestFirst);
   },
 
   getById(id: string): Transaction | undefined {
@@ -23,7 +25,9 @@ export const transactionRepository = {
    * Search and filter transactions by date range, account, category, type, tags, and full text search.
    */
   filter(options: TransactionFilter): Transaction[] {
-    let list = this.getAll();
+    // Narrow first, sort last: "today" or "this month" is a handful of rows, and sorting
+    // the whole ledger first to throw most of it away was the expensive part.
+    let list = Object.values(dbEngine.getTables().transactions);
 
     if (options.type && options.type !== 'ALL') {
       list = list.filter((t) => t.type === options.type);
@@ -76,7 +80,7 @@ export const transactionRepository = {
       });
     }
 
-    return list;
+    return list.sort(newestFirst);
   },
 
   /**

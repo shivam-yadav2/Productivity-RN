@@ -1,12 +1,13 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, ScrollView, Alert } from 'react-native';
 import { SavingsGoal } from '../../types';
-import { useDatabase } from '../../context/DatabaseContext';
+import { useDatabaseTables } from '../../context/DatabaseContext';
+import type { TableName } from '../../database/db';
 import { useTheme } from '../../context/ThemeContext';
 import { goalRepository } from '../../database/repositories/goalRepo';
 import { formatCurrency, toMinorUnits, toMajorUnits } from '../../utils/currency';
 import { Modal } from '../ui/Modal';
-import { Button, buttonTextColor } from '../ui/Button';
+import { Button, buttonIconColor, buttonTextColor } from '../ui/Button';
 import { Input } from '../ui/Input';
 import { DateField } from '../ui/DateField';
 import { IconHelper } from '../ui/IconHelper';
@@ -16,16 +17,21 @@ import { Plus, Edit2, Check, Trash2, PiggyBank, X } from 'lucide-react-native';
 import { audioService } from '../../services/audioService';
 import { ink } from '../../utils/theme';
 
+/** Every table this component reads, directly or through the services it calls. */
+const TABLES: TableName[] = ['savingsGoals', 'settings'];
+
 interface GoalsManagerModalProps {
   isOpen: boolean;
   onClose: () => void;
+  /** Opens straight into this goal's form, e.g. when it was picked from search. */
+  openItemId?: string | null;
 }
 
 const GOAL_ICONS = ['PiggyBank', 'Plane', 'Home', 'Car', 'GraduationCap', 'Heart', 'Gift', 'Smartphone'];
 const GOAL_COLORS = ['#2563eb', '#059669', '#4f46e5', '#d97706', '#dc2626', '#7c3aed', '#0891b2', '#475569'];
 
-export const GoalsManagerModal: React.FC<GoalsManagerModalProps> = ({ isOpen, onClose }) => {
-  const { db } = useDatabase();
+export const GoalsManagerModal: React.FC<GoalsManagerModalProps> = ({ isOpen, onClose, openItemId }) => {
+  const db = useDatabaseTables(TABLES);
   const { resolvedTheme } = useTheme();
   const selectedAccentColor = resolvedTheme === 'dark' ? ink[900] : '#ffffff';
   const [isCreating, setIsCreating] = useState(false);
@@ -63,6 +69,14 @@ export const GoalsManagerModal: React.FC<GoalsManagerModalProps> = ({ isOpen, on
     setIsCreating(true);
     setError('');
   };
+
+  useEffect(() => {
+    if (!isOpen || !openItemId) return;
+    const goal = db.savingsGoals[openItemId];
+    if (goal) handleStartEdit(goal);
+    // Only when the sheet opens for a requested item, not on every edit after that.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, openItemId]);
 
   const handleSave = () => {
     if (!name.trim()) {
@@ -213,17 +227,17 @@ export const GoalsManagerModal: React.FC<GoalsManagerModalProps> = ({ isOpen, on
       ) : (
         <View className="flex-col gap-4">
           <View className="flex-row items-center justify-between">
-            <Text className="text-xs text-ink-500 font-medium">{goals.length} Savings Goals</Text>
+            <Text className="text-xs text-ink-600 dark:text-ink-500 font-medium">{goals.length} Savings Goals</Text>
             <Button size="sm" onPress={handleStartCreate}>
-              <Plus size={16} color="#ffffff" />
+              <Plus size={16} color={buttonIconColor('primary', resolvedTheme === 'dark')} />
               <Text className={buttonTextColor.primary}>Add Goal</Text>
             </Button>
           </View>
 
           {goals.length === 0 ? (
             <View className="py-8 items-center bg-ink-50 dark:bg-ink-800/30 rounded-3xl border border-ink-200/60 dark:border-ink-800">
-              <PiggyBank size={32} color={ink[400]} />
-              <Text className="text-xs text-ink-500 mt-2 text-center px-4">
+              <PiggyBank size={32} color={ink[500]} />
+              <Text className="text-xs text-ink-600 dark:text-ink-500 mt-2 text-center px-4">
                 No savings goals yet. Start tracking a trip, emergency fund, or a big purchase.
               </Text>
             </View>
@@ -268,7 +282,7 @@ export const GoalsManagerModal: React.FC<GoalsManagerModalProps> = ({ isOpen, on
                             <Edit2 size={16} color="#8A8680" />
                           </Pressable>
                           <Pressable onPress={() => handleDelete(goal.id)} className="p-1.5 active:bg-ink-200/60 dark:active:bg-ink-700 rounded-lg">
-                            <Trash2 size={16} color="#A79D8C" />
+                            <Trash2 size={16} color="#8A8680" />
                           </Pressable>
                         </View>
                       </View>

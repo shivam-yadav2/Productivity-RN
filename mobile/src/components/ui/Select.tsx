@@ -66,6 +66,9 @@ export const Select: React.FC<SelectProps> = ({
 
       <Pressable
         onPress={toggle}
+        accessibilityRole="button"
+        accessibilityLabel={`${label ? `${label}: ` : ''}${selected ? selected.label : placeholder}`}
+        accessibilityState={{ expanded: open }}
         className={cn(
           'w-full flex-row items-center justify-between px-3.5 py-2.5 bg-surface dark:bg-surface-dark border border-ink-300 dark:border-ink-700/80',
           open ? 'rounded-t-xl border-b-0' : 'rounded-xl',
@@ -75,14 +78,14 @@ export const Select: React.FC<SelectProps> = ({
         <Text
           className={cn(
             'text-sm flex-1 pr-2',
-            selected ? 'text-ink-900 dark:text-ink-100' : 'text-ink-400 dark:text-ink-500'
+            selected ? 'text-ink-900 dark:text-ink-100' : 'text-ink-600 dark:text-ink-400'
           )}
           numberOfLines={1}
         >
           {selected ? selected.label : placeholder}
         </Text>
         <View style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}>
-          <ChevronDown size={16} color={ink[400]} />
+          <ChevronDown size={16} color={ink[500]} />
         </View>
       </Pressable>
 
@@ -93,7 +96,7 @@ export const Select: React.FC<SelectProps> = ({
         >
           <ScrollView style={{ maxHeight: LIST_MAX_HEIGHT }} nestedScrollEnabled keyboardShouldPersistTaps="handled">
             {options.length === 0 ? (
-              <Text className="text-xs text-ink-400 px-3.5 py-3">Nothing to choose from</Text>
+              <Text className="text-xs text-ink-600 dark:text-ink-400 px-3.5 py-3">Nothing to choose from</Text>
             ) : (
               options.map((item) => {
                 const isSelected = item.value === value;
@@ -101,6 +104,8 @@ export const Select: React.FC<SelectProps> = ({
                   <Pressable
                     key={item.value}
                     onPress={() => pick(item.value)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: isSelected }}
                     className={cn(
                       'flex-row items-center justify-between px-3.5 py-3 active:bg-ink-100 dark:active:bg-ink-800',
                       isSelected && 'bg-ink-50 dark:bg-ink-800/60'

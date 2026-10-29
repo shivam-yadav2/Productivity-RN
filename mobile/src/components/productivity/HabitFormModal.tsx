@@ -207,18 +207,18 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({ habit, isOpen, o
             {reminderTimes.length < MAX_REMINDERS && (
               <Pressable onPress={handleAddReminder} className="flex-row items-center gap-1 py-1 px-1.5 active:bg-ink-100 dark:active:bg-ink-800 rounded-lg">
                 <Plus size={13} color={ink[500]} />
-                <Text className="text-xs font-medium text-ink-500">Add time</Text>
+                <Text className="text-xs font-medium text-ink-600 dark:text-ink-500">Add time</Text>
               </Pressable>
             )}
           </View>
 
           {reminderTimes.length === 0 ? (
-            <Text className="text-xs text-ink-400">No reminders — you won't be nudged about this habit.</Text>
+            <Text className="text-xs text-ink-600 dark:text-ink-400">No reminders — you won't be nudged about this habit.</Text>
           ) : (
             <View className="flex flex-col gap-2">
               {reminderTimes.map((time, i) => (
                 <View key={i} className="flex-row items-center gap-2">
-                  <Bell size={14} color={ink[400]} />
+                  <Bell size={14} color={ink[500]} />
                   <View className="flex-1">
                     <DateField mode="time" value={time} onChange={(v) => handleChangeReminder(i, v)} />
                   </View>
@@ -231,7 +231,7 @@ export const HabitFormModal: React.FC<HabitFormModalProps> = ({ habit, isOpen, o
                   </Pressable>
                 </View>
               ))}
-              <Text className="text-[11px] text-ink-400">
+              <Text className="text-[11px] text-ink-600 dark:text-ink-400">
                 Fires every day at these times, whether or not you've already checked this habit off — there's no
                 way for a local reminder to know that in advance.
               </Text>

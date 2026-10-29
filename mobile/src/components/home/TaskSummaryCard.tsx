@@ -63,7 +63,7 @@ export const TaskSummaryCard: React.FC<TaskSummaryCardProps> = ({
     >
       <View>
         <View className="self-start px-2.5 py-1 rounded-full bg-accentOrange">
-          <Text className="text-[10.5px] font-bold text-accentOrange-deep">
+          <Text className="text-[11px] font-bold text-accentOrange-deep">
             {featured ? `${pendingCount} due today` : 'All clear'}
           </Text>
         </View>

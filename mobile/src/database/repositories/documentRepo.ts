@@ -1,10 +1,11 @@
 import { dbEngine } from '../db';
 import { AppDocument } from '../../types';
+import { compareKeys } from '../../utils/compare';
 
 export const documentRepository = {
   getAll(): AppDocument[] {
     const db = dbEngine.getTables();
-    return Object.values(db.documents).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    return Object.values(db.documents).sort((a, b) => compareKeys(b.createdAt, a.createdAt));
   },
 
   getById(id: string): AppDocument | undefined {

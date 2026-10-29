@@ -4,10 +4,10 @@ import Animated, { ZoomIn } from 'react-native-reanimated';
 import { Habit } from '../../types';
 import { habitRepository } from '../../database/repositories/habitRepo';
 import { useDatabaseTable } from '../../context/DatabaseContext';
-import { getTodayDateString, getPastDaysList, formatShortDay } from '../../utils/date';
+import { getTodayDateString, getPastDaysList, formatShortDay, formatDateDisplay } from '../../utils/date';
 import { IconHelper } from '../ui/IconHelper';
 import { PressableScale } from '../ui/PressableScale';
-import { listItemEntering, listItemExiting, listItemLayout } from '../ui/listMotion';
+import { rowMotion } from '../ui/listMotion';
 import { spring, useReducedMotion } from '../../utils/motion';
 import { Flame, Check, Edit2, MessageSquarePlus } from 'lucide-react-native';
 import { audioService } from '../../services/audioService';
@@ -91,9 +91,7 @@ export const HabitCard: React.FC<HabitCardProps> = React.memo(({ habit, onEdit, 
 
   return (
     <Animated.View
-      entering={reduced ? undefined : listItemEntering(index)}
-      exiting={reduced ? undefined : listItemExiting}
-      layout={reduced ? undefined : listItemLayout}
+      {...rowMotion(index, reduced)}
     >
     <View className="p-4 rounded-lg bg-surface dark:bg-surface-dark border border-ink-200 dark:border-ink-800 flex flex-col gap-3">
       <View className="flex-row items-center justify-between">
@@ -114,7 +112,7 @@ export const HabitCard: React.FC<HabitCardProps> = React.memo(({ habit, onEdit, 
               <Text className="text-[11px] font-semibold text-ink-900 dark:text-ink-200">
                 {stats.currentStreak} day streak
               </Text>
-              <Text className="text-[11px] text-ink-400">• Best: {stats.bestStreak}d</Text>
+              <Text className="text-[11px] text-ink-600 dark:text-ink-400">• Best: {stats.bestStreak}d</Text>
             </View>
           </View>
         </View>
@@ -122,29 +120,34 @@ export const HabitCard: React.FC<HabitCardProps> = React.memo(({ habit, onEdit, 
         <View className="flex-row items-center gap-2">
           <Pressable
             onPress={() => onEdit(habit)}
-            className="p-1.5 rounded-md active:bg-ink-100 dark:active:bg-ink-800"
-            accessibilityLabel="Edit habit"
+            className="w-9 h-9 items-center justify-center rounded-full active:bg-ink-100 dark:active:bg-ink-800"
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel={`Edit ${habit.name}`}
           >
-            <Edit2 size={14} color={ink[400]} />
+            <Edit2 size={15} color={ink[500]} />
           </Pressable>
 
           <PressableScale
             onPress={handleToggleToday}
             activeScale={0.9}
+            hitSlop={6}
             className={cn(
-              'w-8 h-8 rounded-md items-center justify-center shrink-0 border',
+              'w-9 h-9 rounded-md items-center justify-center shrink-0 border',
               isCompletedToday
                 ? 'bg-ink-900 dark:bg-ink-100 border-transparent'
                 : 'bg-ink-50 dark:bg-ink-800 border-ink-200 dark:border-ink-700'
             )}
-            accessibilityLabel={isCompletedToday ? 'Completed today! Tap to undo' : 'Mark done for today'}
+            accessibilityRole="checkbox"
+            accessibilityLabel={`${habit.name}, done today`}
+            accessibilityState={{ checked: isCompletedToday }}
           >
             {isCompletedToday ? (
               <Animated.View key="done" entering={reduced ? undefined : popIn}>
                 <Check size={16} color={isDark ? ink[900] : '#fff'} strokeWidth={3} />
               </Animated.View>
             ) : (
-              <Check size={16} color={ink[400]} strokeWidth={3} />
+              <Check size={16} color={ink[500]} strokeWidth={3} />
             )}
           </PressableScale>
         </View>
@@ -159,19 +162,22 @@ export const HabitCard: React.FC<HabitCardProps> = React.memo(({ habit, onEdit, 
               key={dateStr}
               onPress={() => handleToggleSpecificDay(dateStr)}
               className="flex flex-col items-center gap-1"
-              accessibilityLabel={`${dateStr}: ${isDone ? 'Completed' : 'Missed'}`}
+              hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+              accessibilityRole="checkbox"
+              accessibilityLabel={`${habit.name}, ${formatDateDisplay(dateStr)}`}
+              accessibilityState={{ checked: isDone }}
             >
               <Text
                 className={cn(
-                  'text-[10px] font-medium',
-                  isCurrentDay ? 'text-ink-900 dark:text-white font-bold' : 'text-ink-500'
+                  'text-[11px] font-medium',
+                  isCurrentDay ? 'text-ink-900 dark:text-white font-bold' : 'text-ink-600 dark:text-ink-400'
                 )}
               >
                 {formatShortDay(dateStr)}
               </Text>
               <View
                 className={cn(
-                  'w-6 h-6 rounded-md items-center justify-center border',
+                  'w-7 h-7 rounded-md items-center justify-center border',
                   isDone
                     ? 'bg-ink-900 dark:bg-ink-100 border-transparent'
                     : 'bg-ink-50 dark:bg-ink-800 border-ink-200 dark:border-ink-700'
@@ -182,7 +188,7 @@ export const HabitCard: React.FC<HabitCardProps> = React.memo(({ habit, onEdit, 
                     <Check size={14} color={isDark ? ink[900] : '#fff'} strokeWidth={3} />
                   </Animated.View>
                 ) : (
-                  <Text className="text-[10px] text-transparent">•</Text>
+                  <Text className="text-[11px] text-transparent">•</Text>
                 )}
               </View>
             </Pressable>
@@ -199,7 +205,7 @@ export const HabitCard: React.FC<HabitCardProps> = React.memo(({ habit, onEdit, 
               value={noteDraft}
               onChangeText={setNoteDraft}
               placeholder="How did it go today?"
-              placeholderTextColor={ink[400]}
+              placeholderTextColor={ink[500]}
               multiline
               autoFocus
               className="px-3 py-2 rounded-xl text-xs bg-ink-50 dark:bg-ink-800/60 border border-ink-200 dark:border-ink-700 text-ink-900 dark:text-ink-100"
@@ -209,7 +215,7 @@ export const HabitCard: React.FC<HabitCardProps> = React.memo(({ habit, onEdit, 
                 onPress={() => setIsEditingNote(false)}
                 className="px-3 py-1.5 rounded-lg active:bg-ink-100 dark:active:bg-ink-800"
               >
-                <Text className="text-xs font-semibold text-ink-500">Cancel</Text>
+                <Text className="text-xs font-semibold text-ink-600 dark:text-ink-500">Cancel</Text>
               </Pressable>
               <Pressable
                 onPress={saveNote}
@@ -224,12 +230,12 @@ export const HabitCard: React.FC<HabitCardProps> = React.memo(({ habit, onEdit, 
             onPress={openNoteEditor}
             className="flex-row items-center gap-1.5 pt-2.5 border-t border-ink-100 dark:border-ink-800"
           >
-            <MessageSquarePlus size={13} color={ink[400]} />
+            <MessageSquarePlus size={13} color={ink[500]} />
             <Text
               numberOfLines={2}
               className={cn(
                 'flex-1 text-[11px]',
-                todayLog?.notes ? 'text-ink-600 dark:text-ink-400 italic' : 'text-ink-400'
+                todayLog?.notes ? 'text-ink-600 dark:text-ink-400 italic' : 'text-ink-600 dark:text-ink-400'
               )}
             >
               {todayLog?.notes || 'Add a note for today'}

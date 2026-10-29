@@ -107,7 +107,7 @@ export const GuideOverlay: React.FC<GuideOverlayProps> = ({ isOpen, onClose }) =
             <Text className="font-jakarta-extrabold text-[19px] text-ink-900 dark:text-ink-50 tracking-tight">
               How to use this app
             </Text>
-            <Text className="text-[12px] text-ink-500 mt-0.5">
+            <Text className="text-[12px] text-ink-600 dark:text-ink-500 mt-0.5">
               {isSearching
                 ? `${matchCount} of ${GUIDE_ENTRY_COUNT} topics match`
                 : `${GUIDE_ENTRY_COUNT} topics, every feature explained`}
@@ -157,7 +157,7 @@ export const GuideOverlay: React.FC<GuideOverlayProps> = ({ isOpen, onClose }) =
               <Text className="text-sm font-semibold text-ink-900 dark:text-ink-100">
                 Nothing matches “{query.trim()}”
               </Text>
-              <Text className="text-xs text-ink-500 text-center px-8">
+              <Text className="text-xs text-ink-600 dark:text-ink-500 text-center px-8">
                 Try a plainer word — “alarm”, “budget”, “split”, “backup”, “widget”.
               </Text>
             </View>
@@ -178,7 +178,7 @@ export const GuideOverlay: React.FC<GuideOverlayProps> = ({ isOpen, onClose }) =
             ))
           )}
 
-          <Text className="text-[11px] text-ink-400 dark:text-ink-600 text-center px-6 pt-2">
+          <Text className="text-[11px] text-ink-600 dark:text-ink-600 text-center px-6 pt-2">
             Everything in this app runs on your phone. No account, no server, no sync —
             which is also why a backup is the only copy you will ever have.
           </Text>
@@ -261,7 +261,7 @@ const SectionBlock: React.FC<SectionBlockProps> = ({
           <Text className="font-jakarta-extrabold text-[15px] text-ink-900 dark:text-ink-50 tracking-tight">
             {section.title}
           </Text>
-          <Text className="text-[11.5px] text-ink-500">{section.blurb}</Text>
+          <Text className="text-[11.5px] text-ink-600 dark:text-ink-500">{section.blurb}</Text>
         </View>
       </View>
 
@@ -315,14 +315,14 @@ const EntryRow: React.FC<EntryRowProps> = ({
           {entry.title}
         </Text>
         {!isOpen && (
-          <Text numberOfLines={1} className="text-[11.5px] text-ink-500 mt-0.5">
+          <Text numberOfLines={1} className="text-[11.5px] text-ink-600 dark:text-ink-500 mt-0.5">
             {entry.what}
           </Text>
         )}
       </View>
       {!disableToggle && (
         <View style={{ transform: [{ rotate: isOpen ? '180deg' : '0deg' }] }}>
-          <ChevronDown size={16} color={ink[400]} />
+          <ChevronDown size={16} color={ink[500]} />
         </View>
       )}
     </Pressable>

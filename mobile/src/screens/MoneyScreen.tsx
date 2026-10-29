@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { View, Text, Pressable, ScrollView, useColorScheme } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
 import {
   Plus,
   ArrowDownLeft,
@@ -11,10 +10,11 @@ import {
   CalendarClock,
   Repeat,
 } from 'lucide-react-native';
-import { useDatabase } from '../context/DatabaseContext';
+import { useDatabaseTables } from '../context/DatabaseContext';
+import type { TableName } from '../database/db';
 import { formatCurrency } from '../utils/currency';
 import { Card } from '../components/ui/Card';
-import { Button, buttonTextColor } from '../components/ui/Button';
+import { Button, buttonIconColor, buttonTextColor } from '../components/ui/Button';
 import { TransactionList } from '../components/finance/TransactionList';
 import { FinanceAnalyticsView } from '../components/finance/FinanceAnalyticsView';
 import { BudgetCard } from '../components/finance/BudgetCard';
@@ -28,6 +28,10 @@ import { FadeSwap } from '../components/ui/FadeSwap';
 import { Transaction } from '../types';
 import { cn } from '../utils/cn';
 import { accent } from '../utils/theme';
+import { HeaderActions } from '../components/ui/HeaderActions';
+
+/** Every table this component reads, directly or through the services it calls. */
+const TABLES: TableName[] = ['accounts', 'settings'];
 
 interface MoneyScreenProps {
   onOpenAddExpense: () => void;
@@ -42,7 +46,7 @@ interface MoneyScreenProps {
   onSelectTransaction: (tx: Transaction) => void;
 }
 
-export const MoneyScreen: React.FC<MoneyScreenProps> = ({
+const MoneyScreenImpl: React.FC<MoneyScreenProps> = ({
   onOpenAddExpense,
   onOpenAddIncome,
   onOpenTransfer,
@@ -54,7 +58,7 @@ export const MoneyScreen: React.FC<MoneyScreenProps> = ({
   onOpenDebtsManager,
   onSelectTransaction,
 }) => {
-  const { db } = useDatabase();
+  const db = useDatabaseTables(TABLES);
   const [activeTab, setActiveTab] = useState<'TRANSACTIONS' | 'ANALYTICS' | 'BUDGETS'>('TRANSACTIONS');
   const isDark = useColorScheme() === 'dark';
 
@@ -72,28 +76,36 @@ export const MoneyScreen: React.FC<MoneyScreenProps> = ({
     { key: 'BUDGETS' as const, label: 'Budgets & Rules', icon: Repeat },
   ];
 
-  return (
-    <View className="flex-1">
-      <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 96, gap: 16 }}>
-        {/* Header with Title & Quick Manage Triggers */}
-        <View className="flex-row items-center justify-between pt-1">
-          <View className="flex flex-col">
-            <Text className="text-xl font-jakarta-extrabold text-ink-900 dark:text-ink-100 tracking-tight">
-              Personal Finance
+  // Shared by both layouts below: title, manager buttons, balances, add row, segments.
+  const top = (
+    <View style={{ gap: 16 }}>
+        {/* Header: title with search / lock, then the two managers on their own row so
+            nothing has to squeeze on a narrow phone. */}
+        <View className="gap-2 pt-1">
+          <View className="flex-row items-center justify-between">
+            <Text
+              accessibilityRole="header"
+              className="text-xl font-jakarta-extrabold text-ink-900 dark:text-ink-100 tracking-tight flex-1 pr-2"
+            >
+              Money
             </Text>
-            <Text className="text-xs text-ink-500">Offline multi-account ledger & analytics</Text>
+            <HeaderActions />
           </View>
 
-          <View className="flex-row items-center gap-1.5">
+          <View className="flex-row items-center gap-2">
             <Pressable
               onPress={onOpenAccountsManager}
-              className="px-2.5 py-1.5 rounded-xl bg-ink-100 dark:bg-ink-800 active:bg-ink-200 dark:active:bg-ink-700"
+              accessibilityRole="button"
+              hitSlop={{ top: 6, bottom: 6 }}
+              className="px-3.5 py-2 rounded-xl bg-ink-100 dark:bg-ink-800 active:bg-ink-200 dark:active:bg-ink-700"
             >
               <Text className="text-ink-700 dark:text-ink-300 text-xs font-semibold">Accounts</Text>
             </Pressable>
             <Pressable
               onPress={onOpenCategoriesManager}
-              className="px-2.5 py-1.5 rounded-xl bg-ink-100 dark:bg-ink-800 active:bg-ink-200 dark:active:bg-ink-700"
+              accessibilityRole="button"
+              hitSlop={{ top: 6, bottom: 6 }}
+              className="px-3.5 py-2 rounded-xl bg-ink-100 dark:bg-ink-800 active:bg-ink-200 dark:active:bg-ink-700"
             >
               <Text className="text-ink-700 dark:text-ink-300 text-xs font-semibold">Categories</Text>
             </Pressable>
@@ -108,20 +120,22 @@ export const MoneyScreen: React.FC<MoneyScreenProps> = ({
             className="w-40 p-3.5 rounded-3xl flex flex-col justify-between border"
             style={{ backgroundColor: heroBg, borderColor: heroBorder }}
           >
-            <Text className="text-[11px] font-medium" style={{ color: heroMuted }}>Total Liquid Net</Text>
+            <Text className="text-[11px] font-medium" style={{ color: heroMuted }}>Total balance</Text>
             <AnimatedCurrency
               valueMinor={totalBalanceMinor}
               currency={currency}
               numberOfLines={1}
               className="text-base font-jakarta-extrabold text-white mt-2"
             />
-            <Text className="text-[10px] mt-1" style={{ color: heroMuted }}>{accounts.length} Active Accounts</Text>
+            <Text className="text-[11px] mt-1" style={{ color: heroMuted }}>{accounts.length} {accounts.length === 1 ? 'account' : 'accounts'}</Text>
           </View>
 
           {accounts.map((acc) => (
             <Pressable
               key={acc.id}
               onPress={onOpenAccountsManager}
+              accessibilityRole="button"
+              accessibilityLabel={`${acc.name}, ${formatCurrency(acc.currentBalanceMinor, acc.currency)}`}
               className="w-[150px] p-3.5 rounded-3xl bg-surface dark:bg-surface-dark border border-ink-200/80 dark:border-ink-800/80 flex flex-col justify-between active:border-ink-300 dark:active:border-ink-700"
             >
               <View className="flex-row items-center justify-between">
@@ -140,12 +154,49 @@ export const MoneyScreen: React.FC<MoneyScreenProps> = ({
                 {formatCurrency(acc.currentBalanceMinor, acc.currency)}
               </Text>
 
-              <Text className="text-[10px] text-ink-400 uppercase tracking-wider mt-1">
+              <Text className="text-[11px] text-ink-600 dark:text-ink-400 uppercase tracking-wider mt-1">
                 {acc.type.replace('_', ' ')}
               </Text>
             </Pressable>
           ))}
         </ScrollView>
+
+        {/* Add money — a row in the page rather than a second floating bar stacked on
+            the tab bar, which cost every screenful of the ledger its bottom quarter. */}
+        <View className="flex-row items-center gap-2">
+          <Button
+            size="sm"
+            variant="secondary"
+            onPress={onOpenTransfer}
+            className="rounded-xl px-2"
+            style={{ flex: 1 }}
+          >
+            <ArrowLeftRight size={14} color="#2563eb" />
+            <Text numberOfLines={1} className={cn('text-xs ml-1', buttonTextColor.secondary)}>Transfer</Text>
+          </Button>
+
+          <Button
+            size="sm"
+            variant="secondary"
+            onPress={onOpenAddIncome}
+            className="rounded-xl px-2"
+            style={{ flex: 1 }}
+          >
+            <ArrowDownLeft size={14} color="#059669" />
+            <Text numberOfLines={1} className={cn('text-xs ml-1', buttonTextColor.secondary)}>Income</Text>
+          </Button>
+
+          <Button
+            size="sm"
+            variant="primary"
+            onPress={onOpenAddExpense}
+            className="rounded-xl px-2"
+            style={{ flex: 1 }}
+          >
+            <Plus size={16} color={buttonIconColor('primary', isDark)} />
+            <Text numberOfLines={1} className={cn('text-xs font-bold ml-1', buttonTextColor.primary)}>Expense</Text>
+          </Button>
+        </View>
 
         {/* Main Tabs Navigation */}
         <SegmentedControl
@@ -154,17 +205,32 @@ export const MoneyScreen: React.FC<MoneyScreenProps> = ({
           onChange={setActiveTab}
         />
 
+    </View>
+  );
+
+  // The ledger is a virtualized list and must be the screen's scroller, so on that tab
+  // everything above it rides along as its header; the other tabs are plain pages.
+  if (activeTab === 'TRANSACTIONS') {
+    return (
+      <View className="flex-1">
+        <TransactionList
+          header={top}
+          onSelectTransaction={onSelectTransaction}
+          onOpenAddExpense={onOpenAddExpense}
+          onOpenAddIncome={onOpenAddIncome}
+          onOpenTransfer={onOpenTransfer}
+        />
+      </View>
+    );
+  }
+
+  return (
+    <View className="flex-1">
+      <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 32, gap: 16 }}>
+        {top}
+
         {/* Tab Contents */}
         <FadeSwap swapKey={activeTab}>
-        {activeTab === 'TRANSACTIONS' && (
-          <TransactionList
-            onSelectTransaction={onSelectTransaction}
-            onOpenAddExpense={onOpenAddExpense}
-            onOpenAddIncome={onOpenAddIncome}
-            onOpenTransfer={onOpenTransfer}
-          />
-        )}
-
         {activeTab === 'ANALYTICS' && <FinanceAnalyticsView />}
 
         {activeTab === 'BUDGETS' && (
@@ -191,7 +257,7 @@ export const MoneyScreen: React.FC<MoneyScreenProps> = ({
                 </Button>
               </View>
 
-              <Text className="text-xs text-ink-500 mt-3">
+              <Text className="text-xs text-ink-600 dark:text-ink-500 mt-3">
                 Manage automatic rules for rent, recurring EMIs, streaming subscriptions, and salary.
               </Text>
             </Card>
@@ -199,52 +265,10 @@ export const MoneyScreen: React.FC<MoneyScreenProps> = ({
         )}
         </FadeSwap>
       </ScrollView>
-
-      {/* Pinned Bottom Action Toolbar */}
-      <Animated.View
-        entering={FadeInDown.springify().damping(20).mass(0.9)}
-        style={{ position: 'absolute', bottom: 16, left: 16, right: 16 }}
-      >
-      {/* Each button takes an equal third: `style` lands on Button's animated wrapper
-          (the flex item), while `className` styles the Pressable inside it. */}
-      <View
-        className="flex-row items-center gap-2 bg-surface/90 dark:bg-surface-dark/90 p-2 rounded-3xl border border-ink-200/80 dark:border-ink-800/80"
-        style={{ elevation: 6, shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 8 }}
-      >
-        <Button
-          size="sm"
-          variant="secondary"
-          onPress={onOpenTransfer}
-          className="rounded-xl px-2"
-          style={{ flex: 1 }}
-        >
-          <ArrowLeftRight size={14} color="#2563eb" />
-          <Text numberOfLines={1} className={cn('text-xs ml-1', buttonTextColor.secondary)}>Transfer</Text>
-        </Button>
-
-        <Button
-          size="sm"
-          variant="secondary"
-          onPress={onOpenAddIncome}
-          className="rounded-xl px-2"
-          style={{ flex: 1 }}
-        >
-          <ArrowDownLeft size={14} color="#059669" />
-          <Text numberOfLines={1} className={cn('text-xs ml-1', buttonTextColor.secondary)}>Income</Text>
-        </Button>
-
-        <Button
-          size="sm"
-          variant="primary"
-          onPress={onOpenAddExpense}
-          className="rounded-xl px-2"
-          style={{ flex: 1 }}
-        >
-          <Plus size={16} color="#ffffff" />
-          <Text numberOfLines={1} className={cn('text-xs font-bold ml-1', buttonTextColor.primary)}>Expense</Text>
-        </Button>
-      </View>
-      </Animated.View>
     </View>
   );
 };
+
+// Memoised: App re-renders whenever a sheet opens or closes, and that should not
+// re-render every mounted tab behind it. App passes stable callbacks, so this holds.
+export const MoneyScreen = React.memo(MoneyScreenImpl);

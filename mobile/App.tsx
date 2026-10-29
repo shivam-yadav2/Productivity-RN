@@ -1,6 +1,6 @@
 import './global.css';
-import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, Pressable, Linking, AppState } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { View, Linking, AppState, BackHandler } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
@@ -9,12 +9,13 @@ import {
   PlusJakartaSans_700Bold,
   PlusJakartaSans_800ExtraBold,
 } from '@expo-google-fonts/plus-jakarta-sans';
-import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Home, Wallet, CheckSquare, FolderOpen, Settings, Lock, Moon, Sun, Search } from 'lucide-react-native';
-import { DatabaseProvider, useDatabase } from './src/context/DatabaseContext';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Home, Wallet, CheckSquare, FolderOpen, Settings } from 'lucide-react-native';
+import { DatabaseProvider, useDatabaseReady } from './src/context/DatabaseContext';
 import { dbEngine } from './src/database/db';
 import { ThemeProvider, useTheme } from './src/context/ThemeContext';
 import { SecurityProvider, useSecurity } from './src/context/SecurityContext';
+import { AppActionsProvider } from './src/context/AppActionsContext';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { MoneyScreen } from './src/screens/MoneyScreen';
 import { ProductivityScreen } from './src/screens/ProductivityScreen';
@@ -23,10 +24,10 @@ import { SettingsScreen } from './src/screens/SettingsScreen';
 import { PinLockScreen } from './src/components/security/PinLockScreen';
 import { OnboardingScreen } from './src/components/onboarding/OnboardingScreen';
 import { ModuleLockGate } from './src/components/security/ModuleLockGate';
-import { Logo } from './src/components/ui/Logo';
 import { TabBarButton } from './src/components/ui/TabBarButton';
 import { ScreenBoot } from './src/components/ui/ScreenBoot';
 import { ErrorBoundary } from './src/components/ui/ErrorBoundary';
+import { RenderCounter } from './src/utils/RenderCounter';
 import {
   HomeSkeleton,
   MoneySkeleton,
@@ -53,15 +54,15 @@ import { FocusOverlay } from './src/components/productivity/FocusOverlay';
 import { GuideOverlay } from './src/components/guide/GuideOverlay';
 import { RoutineRunnerOverlay } from './src/components/routines/RoutineRunnerOverlay';
 import { GlobalSearchOverlay } from './src/components/search/GlobalSearchOverlay';
+import { SnackbarHost } from './src/components/ui/SnackbarHost';
+import { snackbar } from './src/services/snackbar';
 import { noteRepository } from './src/database/repositories/noteRepo';
 import { syncAllReminders } from './src/services/reminderService';
 import { postDueRecurringTransactions } from './src/services/recurringService';
 import { getActiveRoutine } from './src/services/routineService';
-import { ink, inkMuted } from './src/utils/theme';
+import { ink } from './src/utils/theme';
 
 import { Transaction, Task, Habit, Note, Reminder, Routine } from './src/types';
-import { cn } from './src/utils/cn';
-import { shareDocument } from './src/services/documentStorage';
 import { SearchResult } from './src/services/searchService';
 
 // Keep the splash screen up until Plus Jakarta Sans has loaded — otherwise headline
@@ -71,9 +72,11 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 type TabType = 'HOME' | 'MONEY' | 'PRODUCTIVITY' | 'DOCUMENTS' | 'SETTINGS';
 
 function MainApp() {
-  const { isReady } = useDatabase();
-  const { theme, resolvedTheme, toggleTheme } = useTheme();
-  const { isLocked, hasPin, lockApp } = useSecurity();
+  // Only whether loading finished — reading the data here re-rendered the entire app
+  // (every tab and sheet below) on every write.
+  const isReady = useDatabaseReady();
+  const { resolvedTheme } = useTheme();
+  const { isLocked } = useSecurity();
   const insets = useSafeAreaInsets();
   const isDark = resolvedTheme === 'dark';
 
@@ -117,6 +120,12 @@ function MainApp() {
   const [isGuideOpen, setIsGuideOpen] = useState(false);
   const [activeRoutine, setActiveRoutine] = useState<Routine | null>(null);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+
+  // Set when search picks one specific goal / debt / document, so its sheet or preview
+  // opens on that item rather than on the whole list.
+  const [goalToOpen, setGoalToOpen] = useState<string | null>(null);
+  const [debtToOpen, setDebtToOpen] = useState<string | null>(null);
+  const [documentPreviewRequest, setDocumentPreviewRequest] = useState<{ documentId: string; nonce: number } | null>(null);
 
   const [selectedTransaction, setSelectedTransaction] = useState<Transaction | null>(null);
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
@@ -203,6 +212,143 @@ function MainApp() {
     return () => sub.remove();
   }, [handleDeepLink]);
 
+  // Android's back button steps back to Today before it leaves the app, the way people
+  // expect a tabbed app to behave. Sheets and overlays are native Modals, which take the
+  // back press themselves while open, so this only ever sees presses on a bare tab.
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (isLocked || showOnboarding || activeTab === 'HOME') return false;
+      setActiveTab('HOME');
+      return true;
+    });
+    return () => sub.remove();
+  }, [activeTab, isLocked, showOnboarding]);
+
+  const appActions = useMemo(() => ({ openSearch: () => setIsSearchOpen(true) }), []);
+
+  /**
+   * Every callback handed to a screen or sheet, created once. They only call state
+   * setters (which React keeps stable), so they never need recreating — and because the
+   * screens are memoised, stable callbacks are what let opening a sheet re-render just
+   * App and that sheet, instead of every mounted tab behind it.
+   */
+  const actions = useMemo(() => {
+    const openTransactionForm = (type: Transaction['type']) => {
+      if (type === 'EXPENSE') setIsExpenseModalOpen(true);
+      else if (type === 'INCOME') setIsIncomeModalOpen(true);
+      else if (type === 'TRANSFER') setIsTransferModalOpen(true);
+    };
+    return {
+      // Sound + haptic for this fire on TabBarButton's onPressIn (touch-down), not
+      // here — see TabBarButton.tsx for why.
+      goToTab: (tab: TabType) => setActiveTab(tab),
+      goToMoney: () => setActiveTab('MONEY'),
+      goToPlanner: () => setActiveTab('PRODUCTIVITY'),
+      openAddExpense: () => {
+        setEditingTransaction(null);
+        setIsExpenseModalOpen(true);
+      },
+      openAddIncome: () => {
+        setEditingTransaction(null);
+        setIsIncomeModalOpen(true);
+      },
+      openTransfer: () => {
+        setEditingTransaction(null);
+        setIsTransferModalOpen(true);
+      },
+      selectTransaction: (tx: Transaction) => setSelectedTransaction(tx),
+      editTransaction: (tx: Transaction) => {
+        setSelectedTransaction(null);
+        setEditingTransaction(tx);
+        openTransactionForm(tx.type);
+      },
+      duplicateTransaction: (tx: Transaction) => {
+        setSelectedTransaction(null);
+        setEditingTransaction(null);
+        openTransactionForm(tx.type);
+      },
+      selectTask: (task: Task) => {
+        setSelectedTask(task);
+        setIsTaskModalOpen(true);
+      },
+      openNewTask: () => {
+        setSelectedTask(null);
+        setIsTaskModalOpen(true);
+      },
+      editHabit: (habit: Habit) => {
+        setSelectedHabit(habit);
+        setIsHabitModalOpen(true);
+      },
+      openNewHabit: () => {
+        setSelectedHabit(null);
+        setIsHabitModalOpen(true);
+      },
+      selectNote: (note: Note) => {
+        setSelectedNote(note);
+        setIsNoteModalOpen(true);
+      },
+      openNewNote: () => {
+        setSelectedNote(null);
+        setIsNoteModalOpen(true);
+      },
+      selectReminder: (reminder: Reminder) => {
+        setSelectedReminder(reminder);
+        setIsReminderModalOpen(true);
+      },
+      openNewReminder: () => {
+        setSelectedReminder(null);
+        setIsReminderModalOpen(true);
+      },
+      startFocus: (task: Task | null) => {
+        setFocusTask(task);
+        setIsFocusOpen(true);
+      },
+      runRoutine: (routine: Routine) => setActiveRoutine(routine),
+      openGuide: () => setIsGuideOpen(true),
+      openAccounts: () => setIsAccountsModalOpen(true),
+      openCategories: () => setIsCategoriesModalOpen(true),
+      openBudgets: () => setIsBudgetModalOpen(true),
+      openRecurring: () => setIsRecurringModalOpen(true),
+      openGoals: () => setIsGoalsModalOpen(true),
+      openDebts: () => setIsDebtsModalOpen(true),
+      selectSearchResult: (result: SearchResult) => {
+        setIsSearchOpen(false);
+        if (result.type === 'transaction') {
+          setSelectedTransaction(result.item);
+          setActiveTab('MONEY');
+        } else if (result.type === 'task') {
+          setSelectedTask(result.item);
+          setIsTaskModalOpen(true);
+          setActiveTab('PRODUCTIVITY');
+        } else if (result.type === 'habit') {
+          setSelectedHabit(result.item);
+          setIsHabitModalOpen(true);
+          setActiveTab('PRODUCTIVITY');
+        } else if (result.type === 'document') {
+          setActiveTab('DOCUMENTS');
+          // Same as tapping it in Documents: preview first, share from there.
+          setDocumentPreviewRequest({ documentId: result.item.id, nonce: Date.now() });
+        } else if (result.type === 'note') {
+          setSelectedNote(result.item);
+          setIsNoteModalOpen(true);
+          setActiveTab('PRODUCTIVITY');
+        } else if (result.type === 'goal') {
+          setActiveTab('MONEY');
+          setGoalToOpen(result.item.id);
+          setIsGoalsModalOpen(true);
+        } else if (result.type === 'debt') {
+          setActiveTab('MONEY');
+          setDebtToOpen(result.item.id);
+          setIsDebtsModalOpen(true);
+        } else if (result.type === 'reminder') {
+          setSelectedReminder(result.item);
+          setIsReminderModalOpen(true);
+          setActiveTab('PRODUCTIVITY');
+        }
+      },
+    };
+  }, []);
+
   // Every hook above this line runs unconditionally. The early returns below skip most
   // of the tree, so anything hook-shaped placed after them would be skipped too on those
   // renders — which React reports as "rendered fewer hooks than expected" and treats as a
@@ -225,152 +371,41 @@ function MainApp() {
     );
   }
 
-  // Sound + haptic for this fire on TabBarButton's onPressIn (touch-down), not here —
-  // see TabBarButton.tsx for why.
-  const handleTabChange = (tab: TabType) => {
-    setActiveTab(tab);
-  };
-
-  const handleOpenEditTransaction = (tx: Transaction) => {
-    setSelectedTransaction(null);
-    setEditingTransaction(tx);
-    if (tx.type === 'EXPENSE') setIsExpenseModalOpen(true);
-    else if (tx.type === 'INCOME') setIsIncomeModalOpen(true);
-    else if (tx.type === 'TRANSFER') setIsTransferModalOpen(true);
-  };
-
-  const handleDuplicateTransaction = (tx: Transaction) => {
-    setSelectedTransaction(null);
-    setEditingTransaction(null);
-    if (tx.type === 'EXPENSE') setIsExpenseModalOpen(true);
-    else if (tx.type === 'INCOME') setIsIncomeModalOpen(true);
-    else if (tx.type === 'TRANSFER') setIsTransferModalOpen(true);
-  };
-
-  const handleStartFocus = (task: Task | null) => {
-    setFocusTask(task);
-    setIsFocusOpen(true);
-  };
-
-  const handleSelectSearchResult = (result: SearchResult) => {
-    setIsSearchOpen(false);
-    if (result.type === 'transaction') {
-      setSelectedTransaction(result.item);
-      setActiveTab('MONEY');
-    } else if (result.type === 'task') {
-      setSelectedTask(result.item);
-      setIsTaskModalOpen(true);
-      setActiveTab('PRODUCTIVITY');
-    } else if (result.type === 'habit') {
-      setSelectedHabit(result.item);
-      setIsHabitModalOpen(true);
-      setActiveTab('PRODUCTIVITY');
-    } else if (result.type === 'document') {
-      setActiveTab('DOCUMENTS');
-      shareDocument(result.item);
-    } else if (result.type === 'note') {
-      setSelectedNote(result.item);
-      setIsNoteModalOpen(true);
-      setActiveTab('PRODUCTIVITY');
-    } else if (result.type === 'goal') {
-      setActiveTab('MONEY');
-      setIsGoalsModalOpen(true);
-    } else if (result.type === 'debt') {
-      setActiveTab('MONEY');
-      setIsDebtsModalOpen(true);
-    } else if (result.type === 'reminder') {
-      setSelectedReminder(result.item);
-      setIsReminderModalOpen(true);
-      setActiveTab('PRODUCTIVITY');
-    }
-  };
-
-
   const tabs: { key: TabType; label: string; icon: typeof Home }[] = [
     { key: 'HOME', label: 'Today', icon: Home },
-    { key: 'MONEY', label: 'Finance', icon: Wallet },
-    { key: 'PRODUCTIVITY', label: 'Productivity', icon: CheckSquare },
+    { key: 'MONEY', label: 'Money', icon: Wallet },
+    { key: 'PRODUCTIVITY', label: 'Planner', icon: CheckSquare },
     { key: 'DOCUMENTS', label: 'Documents', icon: FolderOpen },
     { key: 'SETTINGS', label: 'Settings', icon: Settings },
   ];
 
   return (
+    <AppActionsProvider value={appActions}>
     <View className="flex-1 bg-ink-50 dark:bg-ink-950">
       <StatusBar style={resolvedTheme === 'dark' ? 'light' : 'dark'} />
-      {/* Top Application Bar */}
-      <SafeAreaView edges={['top']} className="bg-surface/95 dark:bg-surface-dark/95 border-b border-ink-100/80 dark:border-ink-800/80">
-        <View className="flex-row items-center justify-between px-4 py-2.5">
-          <View className="flex-row items-center gap-2">
-            <View className="w-7 h-7 rounded-xl bg-ink-900 dark:bg-ink-100 items-center justify-center">
-              <Logo
-                size={16}
-                color={resolvedTheme === 'dark' ? '#18161D' : '#FFFFFF'}
-                backdropColor={resolvedTheme === 'dark' ? '#EDEAE4' : '#18161D'}
-              />
-            </View>
-            <View className="flex flex-col">
-              <Text className="text-xs font-bold tracking-tight text-ink-900 dark:text-ink-100">Personal</Text>
-              <View className="flex-row items-center gap-1">
-                <View className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                <Text className="text-[10px] text-ink-400">100% Offline</Text>
-              </View>
-            </View>
-          </View>
-
-          <View className="flex-row items-center gap-1.5">
-            <Pressable
-              onPress={() => setIsSearchOpen(true)}
-              className="p-1.5 active:bg-ink-100 dark:active:bg-ink-800 rounded-lg"
-            >
-              <Search size={16} color={inkMuted(isDark)} />
-            </Pressable>
-
-            {hasPin && (
-              <Pressable onPress={lockApp} className="p-1.5 active:bg-ink-100 dark:active:bg-ink-800 rounded-lg">
-                <Lock size={16} color={inkMuted(isDark)} />
-              </Pressable>
-            )}
-
-            <Pressable onPress={toggleTheme} className="p-1.5 active:bg-ink-100 dark:active:bg-ink-800 rounded-lg">
-              {theme === 'dark' ? <Sun size={16} color="#fbbf24" /> : <Moon size={16} color="#6366f1" />}
-            </Pressable>
-          </View>
-        </View>
-      </SafeAreaView>
 
       {/* Main View Area */}
-      <View className="flex-1 px-4 pt-3" style={{ paddingBottom: insets.bottom + 76 }}>
+      {/* No app-wide top bar: each screen's own header carries its title, search and
+          lock, so the space is not spent repeating the logo on every screen. */}
+      <View className="flex-1 px-4" style={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 84 }}>
         {mountedTabs.has('HOME') && (
         <View style={{ flex: 1, display: activeTab === 'HOME' ? 'flex' : 'none' }}>
           <ErrorBoundary label="Home">
           <ScreenBoot fallback={<HomeSkeleton />}>
+          <RenderCounter id="Today">
           <HomeScreen
-            onNavigateToMoney={() => handleTabChange('MONEY')}
-            onNavigateToProductivity={() => handleTabChange('PRODUCTIVITY')}
-            onOpenAddExpense={() => {
-              setEditingTransaction(null);
-              setIsExpenseModalOpen(true);
-            }}
-            onOpenAddIncome={() => {
-              setEditingTransaction(null);
-              setIsIncomeModalOpen(true);
-            }}
-            onOpenTransfer={() => {
-              setEditingTransaction(null);
-              setIsTransferModalOpen(true);
-            }}
-            onSelectTransaction={(tx) => setSelectedTransaction(tx)}
-            onSelectTask={(task) => {
-              setSelectedTask(task);
-              setIsTaskModalOpen(true);
-            }}
-            onStartFocusOnTask={handleStartFocus}
-            onEditHabit={(habit) => {
-              setSelectedHabit(habit);
-              setIsHabitModalOpen(true);
-            }}
-            onOpenGuide={() => setIsGuideOpen(true)}
+            onNavigateToMoney={actions.goToMoney}
+            onNavigateToProductivity={actions.goToPlanner}
+            onOpenAddExpense={actions.openAddExpense}
+            onOpenAddIncome={actions.openAddIncome}
+            onOpenTransfer={actions.openTransfer}
+            onSelectTransaction={actions.selectTransaction}
+            onSelectTask={actions.selectTask}
+            onStartFocus={actions.startFocus}
+            onEditHabit={actions.editHabit}
+            onOpenGuide={actions.openGuide}
           />
+          </RenderCounter>
           </ScreenBoot>
           </ErrorBoundary>
         </View>
@@ -378,30 +413,23 @@ function MainApp() {
 
         {mountedTabs.has('MONEY') && (
         <View style={{ flex: 1, display: activeTab === 'MONEY' ? 'flex' : 'none' }}>
-          <ErrorBoundary label="Finance">
+          <ErrorBoundary label="Money">
           <ScreenBoot fallback={<MoneySkeleton />}>
-          <ModuleLockGate module="MONEY" label="Finance">
+          <ModuleLockGate module="MONEY" label="Money">
+          <RenderCounter id="Money">
           <MoneyScreen
-            onOpenAddExpense={() => {
-              setEditingTransaction(null);
-              setIsExpenseModalOpen(true);
-            }}
-            onOpenAddIncome={() => {
-              setEditingTransaction(null);
-              setIsIncomeModalOpen(true);
-            }}
-            onOpenTransfer={() => {
-              setEditingTransaction(null);
-              setIsTransferModalOpen(true);
-            }}
-            onOpenAccountsManager={() => setIsAccountsModalOpen(true)}
-            onOpenCategoriesManager={() => setIsCategoriesModalOpen(true)}
-            onOpenBudgetManager={() => setIsBudgetModalOpen(true)}
-            onOpenRecurringManager={() => setIsRecurringModalOpen(true)}
-            onOpenGoalsManager={() => setIsGoalsModalOpen(true)}
-            onOpenDebtsManager={() => setIsDebtsModalOpen(true)}
-            onSelectTransaction={(tx) => setSelectedTransaction(tx)}
+            onOpenAddExpense={actions.openAddExpense}
+            onOpenAddIncome={actions.openAddIncome}
+            onOpenTransfer={actions.openTransfer}
+            onOpenAccountsManager={actions.openAccounts}
+            onOpenCategoriesManager={actions.openCategories}
+            onOpenBudgetManager={actions.openBudgets}
+            onOpenRecurringManager={actions.openRecurring}
+            onOpenGoalsManager={actions.openGoals}
+            onOpenDebtsManager={actions.openDebts}
+            onSelectTransaction={actions.selectTransaction}
           />
+          </RenderCounter>
           </ModuleLockGate>
           </ScreenBoot>
           </ErrorBoundary>
@@ -410,45 +438,23 @@ function MainApp() {
 
         {mountedTabs.has('PRODUCTIVITY') && (
         <View style={{ flex: 1, display: activeTab === 'PRODUCTIVITY' ? 'flex' : 'none' }}>
-          <ErrorBoundary label="Productivity">
+          <ErrorBoundary label="Planner">
           <ScreenBoot fallback={<ProductivitySkeleton />}>
-          <ModuleLockGate module="PRODUCTIVITY" label="Productivity">
+          <ModuleLockGate module="PRODUCTIVITY" label="Planner">
+          <RenderCounter id="Planner">
           <ProductivityScreen
-            onSelectTask={(task) => {
-              setSelectedTask(task);
-              setIsTaskModalOpen(true);
-            }}
-            onOpenNewTask={() => {
-              setSelectedTask(null);
-              setIsTaskModalOpen(true);
-            }}
-            onOpenNewHabit={() => {
-              setSelectedHabit(null);
-              setIsHabitModalOpen(true);
-            }}
-            onEditHabit={(habit) => {
-              setSelectedHabit(habit);
-              setIsHabitModalOpen(true);
-            }}
-            onOpenNewNote={() => {
-              setSelectedNote(null);
-              setIsNoteModalOpen(true);
-            }}
-            onSelectNote={(note) => {
-              setSelectedNote(note);
-              setIsNoteModalOpen(true);
-            }}
-            onStartFocus={handleStartFocus}
-            onRunRoutine={(routine) => setActiveRoutine(routine)}
-            onOpenNewReminder={() => {
-              setSelectedReminder(null);
-              setIsReminderModalOpen(true);
-            }}
-            onSelectReminder={(reminder) => {
-              setSelectedReminder(reminder);
-              setIsReminderModalOpen(true);
-            }}
+            onSelectTask={actions.selectTask}
+            onOpenNewTask={actions.openNewTask}
+            onOpenNewHabit={actions.openNewHabit}
+            onEditHabit={actions.editHabit}
+            onOpenNewNote={actions.openNewNote}
+            onSelectNote={actions.selectNote}
+            onStartFocus={actions.startFocus}
+            onRunRoutine={actions.runRoutine}
+            onOpenNewReminder={actions.openNewReminder}
+            onSelectReminder={actions.selectReminder}
           />
+          </RenderCounter>
           </ModuleLockGate>
           </ScreenBoot>
           </ErrorBoundary>
@@ -460,7 +466,9 @@ function MainApp() {
           <ErrorBoundary label="Documents">
           <ScreenBoot fallback={<DocumentsSkeleton />}>
           <ModuleLockGate module="DOCUMENTS" label="Documents">
-            <DocumentsScreen />
+            <RenderCounter id="Documents">
+            <DocumentsScreen previewRequest={documentPreviewRequest} />
+            </RenderCounter>
           </ModuleLockGate>
           </ScreenBoot>
           </ErrorBoundary>
@@ -471,11 +479,13 @@ function MainApp() {
         <View style={{ flex: 1, display: activeTab === 'SETTINGS' ? 'flex' : 'none' }}>
           <ErrorBoundary label="Settings">
           <ScreenBoot fallback={<SettingsSkeleton />}>
+            <RenderCounter id="Settings">
             <SettingsScreen
-              onOpenAccountsManager={() => setIsAccountsModalOpen(true)}
-              onOpenCategoriesManager={() => setIsCategoriesModalOpen(true)}
-              onOpenGuide={() => setIsGuideOpen(true)}
+              onOpenAccountsManager={actions.openAccounts}
+              onOpenCategoriesManager={actions.openCategories}
+              onOpenGuide={actions.openGuide}
             />
+            </RenderCounter>
           </ScreenBoot>
           </ErrorBoundary>
         </View>
@@ -483,15 +493,16 @@ function MainApp() {
       </View>
 
       {/* Bottom Tab Bar — a floating pill, always dark regardless of app theme, so the
-          active-tab circle only ever needs to contrast against one background. */}
+          active-tab highlight only ever needs to contrast against one background. It spans
+          the width (less a margin) so all five labels fit even on a narrow phone. */}
       <View
         pointerEvents="box-none"
-        style={{ position: 'absolute', left: 0, right: 0, bottom: insets.bottom + 16, alignItems: 'center' }}
+        style={{ position: 'absolute', left: 12, right: 12, bottom: insets.bottom + 12 }}
       >
         <View
-          className="flex-row items-center justify-around px-3 py-2"
+          className="flex-row items-center px-1.5 py-1.5"
           style={{
-            gap: 4,
+            gap: 2,
             borderRadius: 999,
             backgroundColor: isDark ? '#000000' : ink[900],
             shadowColor: '#000',
@@ -508,13 +519,14 @@ function MainApp() {
               icon={Icon}
               active={activeTab === key}
               isDark={isDark}
-              onPress={() => handleTabChange(key)}
+              onPress={() => actions.goToTab(key)}
             />
           ))}
         </View>
       </View>
 
       {/* Global Modals */}
+      <RenderCounter id="Sheets">
       <ExpenseFormModal
         isOpen={isExpenseModalOpen}
         onClose={() => {
@@ -546,8 +558,8 @@ function MainApp() {
         transaction={selectedTransaction}
         isOpen={Boolean(selectedTransaction)}
         onClose={() => setSelectedTransaction(null)}
-        onEdit={handleOpenEditTransaction}
-        onDuplicate={handleDuplicateTransaction}
+        onEdit={actions.editTransaction}
+        onDuplicate={actions.duplicateTransaction}
       />
 
       <AccountsManagerModal isOpen={isAccountsModalOpen} onClose={() => setIsAccountsModalOpen(false)} />
@@ -558,9 +570,23 @@ function MainApp() {
 
       <RecurringManagerModal isOpen={isRecurringModalOpen} onClose={() => setIsRecurringModalOpen(false)} />
 
-      <GoalsManagerModal isOpen={isGoalsModalOpen} onClose={() => setIsGoalsModalOpen(false)} />
+      <GoalsManagerModal
+        isOpen={isGoalsModalOpen}
+        openItemId={goalToOpen}
+        onClose={() => {
+          setIsGoalsModalOpen(false);
+          setGoalToOpen(null);
+        }}
+      />
 
-      <DebtsManagerModal isOpen={isDebtsModalOpen} onClose={() => setIsDebtsModalOpen(false)} />
+      <DebtsManagerModal
+        isOpen={isDebtsModalOpen}
+        openItemId={debtToOpen}
+        onClose={() => {
+          setIsDebtsModalOpen(false);
+          setDebtToOpen(null);
+        }}
+      />
 
       <TaskDetailModal
         task={selectedTask}
@@ -569,7 +595,7 @@ function MainApp() {
           setIsTaskModalOpen(false);
           setSelectedTask(null);
         }}
-        onStartFocus={handleStartFocus}
+        onStartFocus={actions.startFocus}
       />
 
       <HabitFormModal
@@ -600,9 +626,11 @@ function MainApp() {
         onDelete={
           selectedNote
             ? () => {
-                noteRepository.delete(selectedNote.id);
+                const deleted = selectedNote;
+                noteRepository.delete(deleted.id);
                 setIsNoteModalOpen(false);
                 setSelectedNote(null);
+                snackbar.showUndo('Note deleted', () => noteRepository.restore(deleted));
               }
             : undefined
         }
@@ -634,9 +662,13 @@ function MainApp() {
       <GlobalSearchOverlay
         isOpen={isSearchOpen}
         onClose={() => setIsSearchOpen(false)}
-        onSelectResult={handleSelectSearchResult}
+        onSelectResult={actions.selectSearchResult}
       />
+      </RenderCounter>
+
+      <SnackbarHost bottomOffset={insets.bottom + 84} />
     </View>
+    </AppActionsProvider>
   );
 }
 

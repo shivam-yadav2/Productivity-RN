@@ -1,6 +1,50 @@
 import { dbEngine } from '../db';
 import { Habit, HabitFrequency, HabitLog } from '../../types';
 import { getTodayDateString } from '../../utils/date';
+import { compareKeys } from '../../utils/compare';
+
+type HabitStats = {
+  currentStreak: number;
+  bestStreak: number;
+  totalCompletions: number;
+  loggedDates: Set<string>;
+};
+
+/**
+ * Habit logs indexed by habit, then date — rebuilt only when the logs table changes.
+ *
+ * Every lookup used to scan the whole log table: each habit card asked three questions
+ * (completed today? today's log? stats?) and Today's "n of m done" asked once per habit,
+ * so a year of history across ten habits meant tens of thousands of comparisons per
+ * render. With the index each question is a map lookup, and stats are cached per habit
+ * for the same table version and day.
+ */
+let logIndex: {
+  version: number;
+  table: unknown;
+  byHabit: Map<string, Map<string, HabitLog>>;
+  stats: Map<string, { day: string; value: HabitStats }>;
+} | null = null;
+
+function index() {
+  const table = dbEngine.getTables().habitLogs;
+  const version = dbEngine.getTableVersion('habitLogs');
+  // Identity too: restore and reset replace the table object outright.
+  if (logIndex && logIndex.version === version && logIndex.table === table) return logIndex;
+
+  const byHabit = new Map<string, Map<string, HabitLog>>();
+  for (const log of Object.values(table)) {
+    let days = byHabit.get(log.habitId);
+    if (!days) byHabit.set(log.habitId, (days = new Map()));
+    days.set(log.date, log);
+  }
+  logIndex = { version, table, byHabit, stats: new Map() };
+  return logIndex;
+}
+
+function logFor(habitId: string, dateStr: string): HabitLog | undefined {
+  return index().byHabit.get(habitId)?.get(dateStr);
+}
 
 export const habitRepository = {
   getAll(activeOnly = true): Habit[] {
@@ -87,17 +131,11 @@ export const habitRepository = {
   },
 
   isCompletedToday(habitId: string, dateStr = getTodayDateString()): boolean {
-    const db = dbEngine.getTables();
-    return Object.values(db.habitLogs).some(
-      (log) => log.habitId === habitId && log.date === dateStr
-    );
+    return logFor(habitId, dateStr) !== undefined;
   },
 
   toggleToday(habitId: string, dateStr = getTodayDateString()): boolean {
-    const db = dbEngine.getTables();
-    const existingLog = Object.values(db.habitLogs).find(
-      (log) => log.habitId === habitId && log.date === dateStr
-    );
+    const existingLog = logFor(habitId, dateStr);
 
     if (existingLog) {
       dbEngine.runTransaction((d) => {
@@ -121,9 +159,7 @@ export const habitRepository = {
 
   /** The log for one habit on one day, if it was completed. */
   getLog(habitId: string, dateStr = getTodayDateString()): HabitLog | undefined {
-    return Object.values(dbEngine.getTables().habitLogs).find(
-      (log) => log.habitId === habitId && log.date === dateStr
-    );
+    return logFor(habitId, dateStr);
   },
 
   /**
@@ -144,11 +180,15 @@ export const habitRepository = {
     return updated;
   },
 
-  getStats(habitId: string) {
-    const db = dbEngine.getTables();
-    const logs = Object.values(db.habitLogs)
-      .filter((l) => l.habitId === habitId)
-      .sort((a, b) => b.date.localeCompare(a.date));
+  getStats(habitId: string): HabitStats {
+    const idx = index();
+    const todayStr = getTodayDateString();
+    const cached = idx.stats.get(habitId);
+    if (cached && cached.day === todayStr) return cached.value;
+
+    const logs = Array.from(idx.byHabit.get(habitId)?.values() ?? []).sort((a, b) =>
+      compareKeys(b.date, a.date)
+    );
 
     const loggedDates = new Set(logs.map((l) => l.date));
     const today = new Date();
@@ -158,7 +198,6 @@ export const habitRepository = {
     const checkDate = new Date(today);
     
     // Check if completed today, if not check if completed yesterday to maintain active streak
-    const todayStr = getTodayDateString();
     let isStreakActive = loggedDates.has(todayStr);
 
     if (!isStreakActive) {
@@ -211,11 +250,13 @@ export const habitRepository = {
       lastDate = curDate;
     });
 
-    return {
+    const value: HabitStats = {
       currentStreak,
       bestStreak: Math.max(bestStreak, currentStreak),
       totalCompletions: logs.length,
       loggedDates,
     };
+    idx.stats.set(habitId, { day: todayStr, value });
+    return value;
   },
 };

@@ -3,12 +3,16 @@ import { Modal, View, Text, Pressable, ScrollView, useColorScheme } from 'react-
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Check, Moon, X } from 'lucide-react-native';
 import { Routine } from '../../types';
-import { useDatabase } from '../../context/DatabaseContext';
+import { useDatabaseTables } from '../../context/DatabaseContext';
+import type { TableName } from '../../database/db';
 import { routineRepository } from '../../database/repositories/routineRepo';
 import { windDownSecondsRemaining } from '../../services/routineService';
 import { audioService } from '../../services/audioService';
 import { ink, accent } from '../../utils/theme';
 import { cn } from '../../utils/cn';
+
+/** Every table this component reads, directly or through the services it calls. */
+const TABLES: TableName[] = ['routines'];
 
 interface RoutineRunnerOverlayProps {
   routine: Routine | null;
@@ -34,7 +38,7 @@ export const RoutineRunnerOverlay: React.FC<RoutineRunnerOverlayProps> = ({
   isOpen,
   onClose,
 }) => {
-  const { db } = useDatabase();
+  const db = useDatabaseTables(TABLES);
   const isDark = useColorScheme() === 'dark';
   const [remaining, setRemaining] = useState(0);
 

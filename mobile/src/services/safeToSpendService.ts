@@ -35,7 +35,7 @@ function daysLeftInMonth(today: Date): number {
 
 export function getSafeToSpend(now: Date = new Date()): SafeToSpend {
   const db = dbEngine.getTables();
-  const todayStr = getTodayDateString();
+  const todayStr = getTodayDateString(now);
 
   const availableMinor = Object.values(db.accounts)
     .filter((a) => a.isActive)

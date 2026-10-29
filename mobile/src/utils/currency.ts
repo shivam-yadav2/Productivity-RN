@@ -47,6 +47,28 @@ export function toMajorUnits(minorAmount: number, decimals = 2): number {
 }
 
 /**
+ * Formatters are cached, not built per call. Constructing an `Intl.NumberFormat` costs
+ * ~50x a `format()` call (and far more on Android, where Hermes's Intl goes through
+ * Java), and this runs for every amount on screen on every render — plus every frame of
+ * an `AnimatedCurrency` count-up.
+ */
+const numberFormats = new Map<string, Intl.NumberFormat>();
+
+function getNumberFormat(locale: string, minFraction: number, maxFraction: number): Intl.NumberFormat {
+  const key = `${locale}|${minFraction}|${maxFraction}`;
+  let format = numberFormats.get(key);
+  if (!format) {
+    format = new Intl.NumberFormat(locale, {
+      style: 'decimal',
+      minimumFractionDigits: minFraction,
+      maximumFractionDigits: maxFraction,
+    });
+    numberFormats.set(key, format);
+  }
+  return format;
+}
+
+/**
  * Formats minor units into user-friendly localized string.
  * Example: 45050 paise -> "₹450.50" or "₹450" if round.
  */
@@ -78,11 +100,11 @@ export function formatCurrency(
   const maximumFractionDigits = config.decimals;
 
   try {
-    const formatted = new Intl.NumberFormat(currencyCode === 'INR' ? 'en-IN' : 'en-US', {
-      style: 'decimal',
+    const formatted = getNumberFormat(
+      currencyCode === 'INR' ? 'en-IN' : 'en-US',
       minimumFractionDigits,
-      maximumFractionDigits,
-    }).format(major);
+      maximumFractionDigits
+    ).format(major);
 
     return showSymbol ? `${config.symbol}${formatted}` : formatted;
   } catch {

@@ -6,14 +6,15 @@ import { formatCurrency } from '../../utils/currency';
 import { formatTimeDisplay } from '../../utils/date';
 import { IconHelper } from '../ui/IconHelper';
 import { PressableScale } from '../ui/PressableScale';
-import { listItemEntering, listItemExiting, listItemLayout } from '../ui/listMotion';
+import { rowMotion } from '../ui/listMotion';
 import { useReducedMotion } from '../../utils/motion';
 import { ArrowLeftRight } from 'lucide-react-native';
 import { cn } from '../../utils/cn';
 
 interface TransactionItemProps {
   transaction: Transaction;
-  onPress?: () => void;
+  /** Receives the transaction, so parents can pass one stable function (see TaskItem). */
+  onPress?: (transaction: Transaction) => void;
   index?: number;
   /** Long lists opt rows out of the entrance animation past the first screenful —
    *  dozens of simultaneous Reanimated entries cost real frames on mount. */
@@ -51,12 +52,10 @@ export const TransactionItem: React.FC<TransactionItemProps> = React.memo(({
 
   return (
     <Animated.View
-      entering={skipAnimation ? undefined : listItemEntering(index)}
-      exiting={reduced ? undefined : listItemExiting}
-      layout={reduced ? undefined : listItemLayout}
+      {...rowMotion(index, skipAnimation)}
     >
     <PressableScale
-      onPress={onPress}
+      onPress={onPress ? () => onPress(transaction) : undefined}
       activeScale={0.99}
       dim={false}
       className="flex-row items-center justify-between p-3.5 rounded-xl"
@@ -91,17 +90,17 @@ export const TransactionItem: React.FC<TransactionItemProps> = React.memo(({
 
           <View className="flex-row items-center gap-2 mt-0.5">
             {!isTransfer && (
-              <Text numberOfLines={1} className="text-xs text-ink-500 dark:text-ink-400">
+              <Text numberOfLines={1} className="text-xs text-ink-600 dark:text-ink-400">
                 {sourceAccount?.name || 'Account'}
               </Text>
             )}
             {transaction.time && (
-              <Text className="text-xs text-ink-500 dark:text-ink-400">
+              <Text className="text-xs text-ink-600 dark:text-ink-400">
                 • {formatTimeDisplay(transaction.time)}
               </Text>
             )}
             {transaction.note && (
-              <Text numberOfLines={1} className="text-xs text-ink-500 dark:text-ink-400 italic flex-1">
+              <Text numberOfLines={1} className="text-xs text-ink-600 dark:text-ink-400 italic flex-1">
                 "{transaction.note}"
               </Text>
             )}
@@ -125,7 +124,7 @@ export const TransactionItem: React.FC<TransactionItemProps> = React.memo(({
 
         {transaction.tags && transaction.tags.length > 0 && (
           <View className="mt-0.5 px-1.5 py-0.5 bg-ink-100 dark:bg-ink-800 rounded">
-            <Text className="text-[10px] text-ink-600 dark:text-ink-400">#{transaction.tags[0]}</Text>
+            <Text className="text-[11px] text-ink-600 dark:text-ink-400">#{transaction.tags[0]}</Text>
           </View>
         )}
       </View>

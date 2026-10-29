@@ -1,6 +1,7 @@
 import { dbEngine } from '../db';
 import { Task, TaskPriority, TaskStatus } from '../../types';
 import { getTodayDateString } from '../../utils/date';
+import { compareKeys } from '../../utils/compare';
 
 export const taskRepository = {
   getAll(): Task[] {
@@ -17,9 +18,9 @@ export const taskRepository = {
 
       // Due date ordering
       if (a.dueDate && b.dueDate && a.dueDate !== b.dueDate) {
-        return a.dueDate.localeCompare(b.dueDate);
+        return compareKeys(a.dueDate, b.dueDate);
       }
-      return b.createdAt.localeCompare(a.createdAt);
+      return compareKeys(b.createdAt, a.createdAt);
     });
   },
 
@@ -115,6 +116,13 @@ export const taskRepository = {
   delete(id: string): void {
     dbEngine.runTransaction((db) => {
       delete db.tasks[id];
+    });
+  },
+
+  /** Puts back a task exactly as it was before `delete` — what "Undo" calls. */
+  restore(task: Task): void {
+    dbEngine.runTransaction((db) => {
+      db.tasks[task.id] = task;
     });
   },
 };

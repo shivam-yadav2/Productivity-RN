@@ -1,16 +1,21 @@
 import React, { useState } from 'react';
 import { View, Text, Pressable, ScrollView } from 'react-native';
-import { useDatabase } from '../../context/DatabaseContext';
+import { useDatabaseTables } from '../../context/DatabaseContext';
+import type { TableName } from '../../database/db';
 import { budgetRepository } from '../../database/repositories/budgetRepo';
 import { toMinorUnits, formatCurrency } from '../../utils/currency';
 import { getMonthYearKey, formatMonthYear } from '../../utils/date';
 import { Modal } from '../ui/Modal';
-import { Button, buttonTextColor } from '../ui/Button';
+import { Button, buttonIconColor, buttonTextColor } from '../ui/Button';
+import { useTheme } from '../../context/ThemeContext';
 import { Input } from '../ui/Input';
 import { Select } from '../ui/Select';
 import { IconHelper } from '../ui/IconHelper';
 import { Trash2, Plus } from 'lucide-react-native';
 import { audioService } from '../../services/audioService';
+
+/** Every table this component reads, directly or through the services it calls. */
+const TABLES: TableName[] = ['budgets', 'categories', 'settings'];
 
 interface BudgetManagerModalProps {
   isOpen: boolean;
@@ -18,7 +23,8 @@ interface BudgetManagerModalProps {
 }
 
 export const BudgetManagerModal: React.FC<BudgetManagerModalProps> = ({ isOpen, onClose }) => {
-  const { db } = useDatabase();
+  const db = useDatabaseTables(TABLES);
+  const isDark = useTheme().resolvedTheme === 'dark';
   const currentMonthKey = getMonthYearKey();
 
   const [selectedCategory, setSelectedCategory] = useState<string>('overall');
@@ -65,7 +71,7 @@ export const BudgetManagerModal: React.FC<BudgetManagerModalProps> = ({ isOpen, 
       <View className="flex-col gap-5">
         {/* Set / Update Form */}
         <View className="flex-col gap-3 p-3.5 bg-ink-50 dark:bg-ink-800/40 rounded-2xl border border-ink-200/70 dark:border-ink-800">
-          <Text className="text-xs font-bold uppercase tracking-wider text-ink-500">Set Monthly Limit</Text>
+          <Text className="text-xs font-bold uppercase tracking-wider text-ink-600 dark:text-ink-500">Set Monthly Limit</Text>
 
           <View className="flex-row gap-2">
             <View className="flex-1">
@@ -85,7 +91,7 @@ export const BudgetManagerModal: React.FC<BudgetManagerModalProps> = ({ isOpen, 
           {error ? <Text className="text-xs text-rose-500 font-semibold">{error}</Text> : null}
 
           <Button size="sm" className="self-end mt-1" onPress={handleSaveBudget}>
-            <Plus size={16} color="#ffffff" />
+            <Plus size={16} color={buttonIconColor('primary', isDark)} />
             <Text className={buttonTextColor.primary}>Save Budget</Text>
           </Button>
         </View>
@@ -97,7 +103,7 @@ export const BudgetManagerModal: React.FC<BudgetManagerModalProps> = ({ isOpen, 
           </Text>
 
           {currentBudgets.length === 0 ? (
-            <Text className="text-xs text-ink-500 py-4 text-center">No budgets configured for this month.</Text>
+            <Text className="text-xs text-ink-600 dark:text-ink-500 py-4 text-center">No budgets configured for this month.</Text>
           ) : (
             <ScrollView className="max-h-52">
               <View className="flex-col gap-2">
@@ -116,14 +122,14 @@ export const BudgetManagerModal: React.FC<BudgetManagerModalProps> = ({ isOpen, 
                           <Text className="text-xs font-semibold text-ink-900 dark:text-ink-100">
                             {cat?.name || 'Total Monthly Budget'}
                           </Text>
-                          <Text className="text-xs font-medium text-ink-500">
+                          <Text className="text-xs font-medium text-ink-600 dark:text-ink-500">
                             Limit: {formatCurrency(b.limitMinor, db.settings.currency)}
                           </Text>
                         </View>
                       </View>
 
                       <Pressable onPress={() => handleDeleteBudget(b.id)} className="p-1.5">
-                        <Trash2 size={16} color="#A79D8C" />
+                        <Trash2 size={16} color="#8A8680" />
                       </Pressable>
                     </View>
                   );

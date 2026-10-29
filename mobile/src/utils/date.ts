@@ -3,8 +3,27 @@
  * Uses ISO strings (YYYY-MM-DD) for clean database sorting and indexing.
  */
 
-export function getTodayDateString(): string {
-  const d = new Date();
+/**
+ * `toLocaleDateString` builds a fresh formatter on every call, which is expensive —
+ * especially on Android, where Hermes's Intl goes through Java — and these run per row
+ * (every task's due date, all seven day cells on every habit card) on every render.
+ * One cached formatter per set of options instead.
+ */
+const dateFormats = new Map<string, Intl.DateTimeFormat>();
+
+function formatDate(d: Date, options: Intl.DateTimeFormatOptions): string {
+  const key = JSON.stringify(options);
+  let format = dateFormats.get(key);
+  if (!format) {
+    format = new Intl.DateTimeFormat('en-US', options);
+    dateFormats.set(key, format);
+  }
+  return format.format(d);
+}
+
+/** Local calendar date as YYYY-MM-DD — of `now` when given, so callers can be tested. */
+export function getTodayDateString(now: Date = new Date()): string {
+  const d = now;
   const year = d.getFullYear();
   const month = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
@@ -32,7 +51,7 @@ export function formatDateDisplay(isoDateStr: string): string {
   const yesterdayStr = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}`;
   if (isoDateStr === yesterdayStr) return 'Yesterday';
 
-  return d.toLocaleDateString('en-US', {
+  return formatDate(d, {
     day: 'numeric',
     month: 'short',
     year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric',
@@ -43,7 +62,7 @@ export function formatFullDate(isoDateStr: string, timeStr?: string): string {
   if (!isoDateStr) return '';
   const [year, month, day] = isoDateStr.split('-').map(Number);
   const d = new Date(year, month - 1, day);
-  const formattedDate = d.toLocaleDateString('en-US', {
+  const formattedDate = formatDate(d, {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
@@ -74,7 +93,7 @@ export function formatShortDay(isoDateStr: string): string {
   if (!isoDateStr) return '';
   const [year, month, day] = isoDateStr.split('-').map(Number);
   const d = new Date(year, month - 1, day);
-  return d.toLocaleDateString('en-US', { weekday: 'narrow' });
+  return formatDate(d, { weekday: 'narrow' });
 }
 
 export function getPastDaysList(count = 7): string[] {
@@ -98,7 +117,7 @@ export function formatMonthYear(monthYearKey: string): string {
   if (!monthYearKey || monthYearKey.length < 7) return monthYearKey;
   const [year, month] = monthYearKey.split('-').map(Number);
   const d = new Date(year, month - 1, 1);
-  return d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  return formatDate(d, { month: 'long', year: 'numeric' });
 }
 
 export interface DateRange {
@@ -169,5 +188,5 @@ export function getMonthBounds(monthKey: string): { startDate: string; endDate: 
 export function formatMonthYearShort(monthKey: string): string {
   if (!monthKey || monthKey.length < 7) return monthKey;
   const [year, month] = monthKey.split('-').map(Number);
-  return new Date(year, month - 1, 1).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+  return formatDate(new Date(year, month - 1, 1), { month: 'short', year: 'numeric' });
 }

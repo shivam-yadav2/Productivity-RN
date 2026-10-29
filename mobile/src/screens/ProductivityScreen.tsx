@@ -1,7 +1,8 @@
-import React, { useState, useMemo, useEffect } from 'react';
-import { View, Text, TextInput, Pressable, ScrollView, Alert, useColorScheme } from 'react-native';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import { View, Text, TextInput, Pressable, ScrollView, useColorScheme } from 'react-native';
 import { CheckSquare, Sparkles, Plus, CheckCircle2, StickyNote, Search, X, NotebookPen, AlarmClock } from 'lucide-react-native';
-import { useDatabase } from '../context/DatabaseContext';
+import { useDatabaseTables } from '../context/DatabaseContext';
+import type { TableName } from '../database/db';
 import { Task, Habit, Note, Reminder, Routine } from '../types';
 import { TaskItem } from '../components/productivity/TaskItem';
 import { TaskQuickAdd } from '../components/productivity/TaskQuickAdd';
@@ -10,12 +11,19 @@ import { NoteItem } from '../components/productivity/NoteItem';
 import { FocusEntryButton } from '../components/productivity/FocusEntryButton';
 import { noteRepository } from '../database/repositories/noteRepo';
 import { audioService } from '../services/audioService';
-import { Button, buttonTextColor } from '../components/ui/Button';
+import { snackbar } from '../services/snackbar';
+import { Button, buttonIconColor, buttonTextColor } from '../components/ui/Button';
 import { SegmentedControl } from '../components/ui/SegmentedControl';
 import { RemindersView } from '../components/productivity/RemindersView';
 import { FadeSwap } from '../components/ui/FadeSwap';
 import { cn } from '../utils/cn';
+import { getTodayDateString } from '../utils/date';
+import { HeaderActions } from '../components/ui/HeaderActions';
 import { ink } from '../utils/theme';
+import { compareKeys } from '../utils/compare';
+
+/** Every table this component reads, directly or through the services it calls. */
+const TABLES: TableName[] = ['tasks', 'habits', 'notes'];
 
 interface ProductivityScreenProps {
   onSelectTask: (task: Task) => void;
@@ -45,7 +53,7 @@ const taskFilters = [
   { key: 'COMPLETED' as const, label: 'Completed' },
 ];
 
-export const ProductivityScreen: React.FC<ProductivityScreenProps> = ({
+const ProductivityScreenImpl: React.FC<ProductivityScreenProps> = ({
   onSelectTask,
   onOpenNewTask,
   onOpenNewHabit,
@@ -58,7 +66,7 @@ export const ProductivityScreen: React.FC<ProductivityScreenProps> = ({
   onRunRoutine,
   initialSubTab,
 }) => {
-  const { db } = useDatabase();
+  const db = useDatabaseTables(TABLES);
   const isDark = useColorScheme() === 'dark';
   const [activeTab, setActiveTab] = useState<'TASKS' | 'HABITS' | 'NOTES' | 'REMINDERS'>(initialSubTab || 'TASKS');
   const [taskFilter, setTaskFilter] = useState<'ALL' | 'TODAY' | 'HIGH' | 'COMPLETED'>('ALL');
@@ -71,8 +79,9 @@ export const ProductivityScreen: React.FC<ProductivityScreenProps> = ({
   useEffect(() => setNoteLimit(LIST_PAGE_SIZE), [noteSearchQuery]);
 
 
-  const tasks = Object.values(db.tasks);
-  const habits = Object.values(db.habits);
+  // Memoised so the filtered list below is only recomputed when tasks actually change.
+  const tasks = useMemo(() => Object.values(db.tasks), [db.tasks]);
+  const habits = useMemo(() => Object.values(db.habits), [db.habits]);
 
   const notes = useMemo(() => {
     return noteRepository.getAll();
@@ -87,19 +96,13 @@ export const ProductivityScreen: React.FC<ProductivityScreenProps> = ({
     );
   }, [notes, noteSearchQuery]);
 
-  const handleDeleteNote = (note: Note) => {
-    Alert.alert('Delete note?', 'This note will be permanently removed.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: () => {
-          noteRepository.delete(note.id);
-          audioService.triggerHaptic('light');
-        },
-      },
-    ]);
-  };
+  // Undo rather than a confirmation: deleting a note is common and fully reversible.
+  const handleDeleteNote = useCallback((note: Note) => {
+    noteRepository.delete(note.id);
+    audioService.triggerHaptic('light');
+    snackbar.showUndo('Note deleted', () => noteRepository.restore(note));
+  }, []);
+  const handleTogglePin = useCallback((note: Note) => noteRepository.togglePin(note.id), []);
 
   const filteredTasks = useMemo(() => {
     return tasks
@@ -108,8 +111,9 @@ export const ProductivityScreen: React.FC<ProductivityScreenProps> = ({
         if (t.status === 'COMPLETED' && taskFilter !== 'ALL') return false;
 
         if (taskFilter === 'TODAY') {
-          const todayStr = new Date().toISOString().split('T')[0];
-          return t.dueDate === todayStr;
+          // Local date, like everywhere else. toISOString() is UTC, which in India read
+          // as yesterday until 5:30 am and disagreed with Home's "due today".
+          return t.dueDate === getTodayDateString();
         }
         if (taskFilter === 'HIGH') {
           return t.priority === 'HIGH' || t.priority === 'URGENT';
@@ -119,11 +123,10 @@ export const ProductivityScreen: React.FC<ProductivityScreenProps> = ({
       .sort((a, b) => {
         if (a.status === 'COMPLETED' && b.status !== 'COMPLETED') return 1;
         if (a.status !== 'COMPLETED' && b.status === 'COMPLETED') return -1;
-        return (b.dueDate || '').localeCompare(a.dueDate || '');
+        return compareKeys(b.dueDate || '', a.dueDate || '');
       });
   }, [tasks, taskFilter]);
 
-  const handleStartFocus = (task: Task) => onStartFocus(task);
 
   const tabs = [
     { key: 'TASKS' as const, label: `Tasks (${tasks.filter((t) => t.status !== 'COMPLETED').length})`, icon: CheckSquare },
@@ -132,48 +135,43 @@ export const ProductivityScreen: React.FC<ProductivityScreenProps> = ({
     { key: 'REMINDERS' as const, label: 'Reminders', icon: AlarmClock },
   ];
 
+  const newAction = {
+    TASKS: { label: 'New Task', onPress: onOpenNewTask },
+    HABITS: { label: 'New Habit', onPress: onOpenNewHabit },
+    NOTES: { label: 'New Note', onPress: onOpenNewNote },
+    REMINDERS: { label: 'New Reminder', onPress: onOpenNewReminder },
+  }[activeTab];
+
   return (
     <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 56, gap: 16 }}>
-      {/* Header */}
-      <View className="flex-row items-center justify-between pt-1">
-        <View className="flex flex-col flex-1 pr-2">
-          <Text className="text-xl font-bold text-ink-900 dark:text-ink-100 tracking-tight">Productivity</Text>
-          <Text className="text-xs text-ink-500" numberOfLines={1}>Tasks, habits, notes & reminders</Text>
+      {/* Header: title with Focus / search / lock on one row; what the "New" button
+          creates follows the selected segment, so it sits with the subtitle below. */}
+      <View className="gap-1 pt-1">
+        <View className="flex-row items-center justify-between">
+          <Text
+            accessibilityRole="header"
+            className="text-xl font-bold text-ink-900 dark:text-ink-100 tracking-tight flex-1 pr-2"
+          >
+            Planner
+          </Text>
+          <HeaderActions>
+            {/* Always present: Focus is no longer a segment, and a session that is still
+                running is otherwise invisible once the focus screen is closed. */}
+            <View className="mr-1">
+              <FocusEntryButton isDark={isDark} onPress={() => onStartFocus(null)} />
+            </View>
+          </HeaderActions>
         </View>
 
-        {/* Always present: Focus is no longer a segment, and a session that is still
-            running is otherwise invisible once the focus screen is closed. */}
-        <View className="mr-2">
-          <FocusEntryButton isDark={isDark} onPress={() => onStartFocus(null)} />
+        <View className="flex-row items-center justify-between">
+          <Text className="text-xs text-ink-600 dark:text-ink-500 flex-1 pr-2" numberOfLines={1}>
+            Tasks, habits, notes & reminders
+          </Text>
+          <Button size="sm" onPress={newAction.onPress}>
+            <Plus size={16} color={buttonIconColor('primary', isDark)} />
+            <Text className={cn('text-xs font-medium ml-1', buttonTextColor.primary)}>{newAction.label}</Text>
+          </Button>
         </View>
-
-        {activeTab === 'TASKS' && (
-          <Button size="sm" onPress={onOpenNewTask}>
-            <Plus size={16} color="#ffffff" />
-            <Text className={cn('text-xs font-medium ml-1', buttonTextColor.primary)}>New Task</Text>
-          </Button>
-        )}
-
-        {activeTab === 'HABITS' && (
-          <Button size="sm" onPress={onOpenNewHabit}>
-            <Plus size={16} color="#ffffff" />
-            <Text className={cn('text-xs font-medium ml-1', buttonTextColor.primary)}>New Habit</Text>
-          </Button>
-        )}
-
-        {activeTab === 'NOTES' && (
-          <Button size="sm" onPress={onOpenNewNote}>
-            <Plus size={16} color="#ffffff" />
-            <Text className={cn('text-xs font-medium ml-1', buttonTextColor.primary)}>New Note</Text>
-          </Button>
-        )}
-
-        {activeTab === 'REMINDERS' && (
-          <Button size="sm" onPress={onOpenNewReminder}>
-            <Plus size={16} color="#ffffff" />
-            <Text className={cn('text-xs font-medium ml-1', buttonTextColor.primary)}>New Reminder</Text>
-          </Button>
-        )}
       </View>
 
       {/* Main Tab Navigation */}
@@ -194,8 +192,11 @@ export const ProductivityScreen: React.FC<ProductivityScreenProps> = ({
               <Pressable
                 key={f.key}
                 onPress={() => setTaskFilter(f.key)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: taskFilter === f.key }}
+                hitSlop={{ top: 6, bottom: 6 }}
                 className={cn(
-                  'px-3 py-1 rounded-lg',
+                  'px-3.5 py-2 rounded-xl',
                   taskFilter === f.key ? 'bg-ink-900 dark:bg-ink-100' : 'bg-ink-100 dark:bg-ink-800'
                 )}
               >
@@ -214,12 +215,12 @@ export const ProductivityScreen: React.FC<ProductivityScreenProps> = ({
           <View className="flex flex-col gap-2">
             {filteredTasks.length === 0 ? (
               <View className="py-12 items-center justify-center bg-ink-50 dark:bg-ink-800/30 rounded-3xl border border-ink-200/60 dark:border-ink-800">
-                <CheckCircle2 size={32} color={ink[400]} />
-                <Text className="text-xs text-ink-500 mt-2">No tasks in this filter view.</Text>
+                <CheckCircle2 size={32} color={ink[500]} />
+                <Text className="text-xs text-ink-600 dark:text-ink-500 mt-2">No tasks in this filter view.</Text>
               </View>
             ) : (
               filteredTasks.slice(0, taskLimit).map((t, i) => (
-                <TaskItem key={t.id} task={t} index={i} onClick={() => onSelectTask(t)} onStartFocus={() => handleStartFocus(t)} />
+                <TaskItem key={t.id} task={t} index={i} onClick={onSelectTask} onStartFocus={onStartFocus} />
               ))
             )}
 
@@ -231,7 +232,7 @@ export const ProductivityScreen: React.FC<ProductivityScreenProps> = ({
                 <Text className="text-xs font-semibold text-ink-700 dark:text-ink-300">
                   Show more tasks
                 </Text>
-                <Text className="text-[10px] text-ink-400 mt-0.5">
+                <Text className="text-[11px] text-ink-600 dark:text-ink-400 mt-0.5">
                   {taskLimit} of {filteredTasks.length}
                 </Text>
               </Pressable>
@@ -242,17 +243,17 @@ export const ProductivityScreen: React.FC<ProductivityScreenProps> = ({
 
       {activeTab === 'HABITS' && (
         <View className="flex flex-col gap-3">
-          <Text className="text-xs text-ink-500">
+          <Text className="text-xs text-ink-600 dark:text-ink-500">
             Build consistency with daily habits. Tap once to mark complete for today.
           </Text>
 
           <View className="flex flex-col gap-2.5">
             {habits.length === 0 ? (
               <View className="py-12 items-center justify-center bg-ink-50 dark:bg-ink-800/30 rounded-3xl border border-ink-200/60 dark:border-ink-800">
-                <Sparkles size={32} color={ink[400]} />
-                <Text className="text-xs text-ink-500 mt-2">No habits created yet.</Text>
+                <Sparkles size={32} color={ink[500]} />
+                <Text className="text-xs text-ink-600 dark:text-ink-500 mt-2">No habits created yet.</Text>
                 <Button size="sm" className="mt-3" onPress={onOpenNewHabit}>
-                  <Plus size={16} color="#ffffff" />
+                  <Plus size={16} color={buttonIconColor('primary', isDark)} />
                   <Text className={cn('text-xs font-medium ml-1', buttonTextColor.primary)}>Add Your First Habit</Text>
                 </Button>
               </View>
@@ -274,11 +275,18 @@ export const ProductivityScreen: React.FC<ProductivityScreenProps> = ({
               onChangeText={setNoteSearchQuery}
               placeholder="Search notes..."
               placeholderTextColor={ink[500]}
-              className="w-full pl-9 pr-8 py-2 text-xs bg-white dark:bg-ink-900 border border-ink-200 dark:border-ink-800 rounded-md text-ink-900 dark:text-ink-100"
+              accessibilityLabel="Search notes"
+              className="w-full pl-9 pr-10 py-2.5 text-sm bg-surface dark:bg-surface-dark border border-ink-200 dark:border-ink-800 rounded-xl text-ink-900 dark:text-ink-100"
             />
             {noteSearchQuery ? (
-              <Pressable onPress={() => setNoteSearchQuery('')} className="absolute right-2.5">
-                <X size={14} color={ink[500]} />
+              <Pressable
+                onPress={() => setNoteSearchQuery('')}
+                accessibilityRole="button"
+                accessibilityLabel="Clear search"
+                hitSlop={12}
+                className="absolute right-1 p-1.5"
+              >
+                <X size={16} color={ink[500]} />
               </Pressable>
             ) : null}
           </View>
@@ -286,13 +294,13 @@ export const ProductivityScreen: React.FC<ProductivityScreenProps> = ({
           <View className="flex flex-col gap-2">
             {filteredNotes.length === 0 ? (
               <View className="py-12 items-center justify-center bg-ink-50 dark:bg-ink-800/30 rounded-3xl border border-ink-200/60 dark:border-ink-800">
-                <NotebookPen size={32} color={ink[400]} />
-                <Text className="text-xs text-ink-500 mt-2">
+                <NotebookPen size={32} color={ink[500]} />
+                <Text className="text-xs text-ink-600 dark:text-ink-500 mt-2">
                   {noteSearchQuery ? 'No notes match your search.' : 'No notes yet.'}
                 </Text>
                 {!noteSearchQuery && (
                   <Button size="sm" className="mt-3" onPress={onOpenNewNote}>
-                    <Plus size={16} color="#ffffff" />
+                    <Plus size={16} color={buttonIconColor('primary', isDark)} />
                     <Text className={cn('text-xs font-medium ml-1', buttonTextColor.primary)}>Write Your First Note</Text>
                   </Button>
                 )}
@@ -303,9 +311,9 @@ export const ProductivityScreen: React.FC<ProductivityScreenProps> = ({
                   key={n.id}
                   note={n}
                   index={i}
-                  onPress={() => onSelectNote(n)}
-                  onTogglePin={() => noteRepository.togglePin(n.id)}
-                  onDelete={() => handleDeleteNote(n)}
+                  onPress={onSelectNote}
+                  onTogglePin={handleTogglePin}
+                  onDelete={handleDeleteNote}
                 />
               ))
             )}
@@ -318,7 +326,7 @@ export const ProductivityScreen: React.FC<ProductivityScreenProps> = ({
                 <Text className="text-xs font-semibold text-ink-700 dark:text-ink-300">
                   Show more notes
                 </Text>
-                <Text className="text-[10px] text-ink-400 mt-0.5">
+                <Text className="text-[11px] text-ink-600 dark:text-ink-400 mt-0.5">
                   {noteLimit} of {filteredNotes.length}
                 </Text>
               </Pressable>
@@ -338,3 +346,7 @@ export const ProductivityScreen: React.FC<ProductivityScreenProps> = ({
     </ScrollView>
   );
 };
+
+// Memoised: App re-renders whenever a sheet opens or closes, and that should not
+// re-render every mounted tab behind it. App passes stable callbacks, so this holds.
+export const ProductivityScreen = React.memo(ProductivityScreenImpl);

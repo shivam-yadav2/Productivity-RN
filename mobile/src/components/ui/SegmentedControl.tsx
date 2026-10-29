@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, LayoutChangeEvent, useColorScheme } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
-import { audioService } from '../../services/audioService';
 import { spring, useReducedMotion } from '../../utils/motion';
 import { cn } from '../../utils/cn';
 import { ink, inkText, surface } from '../../utils/theme';
@@ -21,6 +20,8 @@ interface SegmentedControlProps<T extends string> {
   /** Visual density. */
   size?: 'sm' | 'md';
   className?: string;
+  /** What the control chooses between, read out before the segments. */
+  accessibilityLabel?: string;
 }
 
 const PADDING = 4;
@@ -32,6 +33,7 @@ export function SegmentedControl<T extends string>({
   onChange,
   size = 'md',
   className,
+  accessibilityLabel,
 }: SegmentedControlProps<T>) {
   const isDark = useColorScheme() === 'dark';
   const reduced = useReducedMotion();
@@ -56,7 +58,7 @@ export function SegmentedControl<T extends string>({
   }));
 
   const activeText = inkText(isDark);
-  const mutedText = ink[500];
+  const mutedText = isDark ? ink[400] : ink[600];
   const py = size === 'sm' ? 'py-1.5' : 'py-2';
 
   // Past four segments each one is narrow enough that the icon crowds out the label and
@@ -66,6 +68,8 @@ export function SegmentedControl<T extends string>({
   return (
     <View
       onLayout={(e: LayoutChangeEvent) => setTrackWidth(e.nativeEvent.layout.width)}
+      accessibilityRole="tablist"
+      accessibilityLabel={accessibilityLabel}
       className={cn('flex-row items-center rounded-2xl bg-ink-100 dark:bg-ink-800/70', className)}
       style={{ padding: PADDING }}
     >
@@ -97,20 +101,23 @@ export function SegmentedControl<T extends string>({
         return (
           <Pressable
             key={seg.key}
+            // No click or haptic: the thumb sliding across is the feedback, as with the
+            // system control. Sound on every tap stops meaning anything.
             onPress={() => {
-              if (seg.key === value) return;
-              audioService.playSoftClick();
-              audioService.triggerHaptic('light');
-              onChange(seg.key);
+              if (seg.key !== value) onChange(seg.key);
             }}
-            className={cn('flex-1 flex-row items-center justify-center gap-1.5 rounded-xl', py)}
+            accessibilityRole="tab"
+            accessibilityLabel={seg.label}
+            accessibilityState={{ selected: isActive }}
+            hitSlop={{ top: 4, bottom: 4 }}
+            className={cn('flex-1 flex-row items-center justify-center gap-1.5 rounded-xl min-h-9', py)}
           >
             {showIcons && Icon && <Icon size={14} color={isActive ? activeText : mutedText} />}
             <Text
               numberOfLines={1}
               className={cn(
                 'text-xs font-bold',
-                isActive ? 'text-ink-900 dark:text-ink-100' : 'text-ink-500'
+                isActive ? 'text-ink-900 dark:text-ink-100' : 'text-ink-600 dark:text-ink-400'
               )}
             >
               {seg.label}

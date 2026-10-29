@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, Pressable, useColorScheme } from 'react-native';
-import { useDatabase } from '../../context/DatabaseContext';
+import { useDatabaseTables } from '../../context/DatabaseContext';
+import type { TableName } from '../../database/db';
 import { debtRepository } from '../../database/repositories/debtRepo';
 import { formatCurrency } from '../../utils/currency';
 import { IconHelper } from '../ui/IconHelper';
@@ -9,13 +10,16 @@ import { Button, buttonTextColor } from '../ui/Button';
 import { Landmark, Sliders, Plus } from 'lucide-react-native';
 import { accent, ink } from '../../utils/theme';
 
+/** Every table this component reads, directly or through the services it calls. */
+const TABLES: TableName[] = ['debts', 'settings'];
+
 interface DebtsCardProps {
   onOpenDebtsManager: () => void;
 }
 
 /** Tier-2 dashboard surface — flat pink color-block, echoing the Home hero. */
 export const DebtsCard: React.FC<DebtsCardProps> = ({ onOpenDebtsManager }) => {
-  const { db } = useDatabase();
+  const db = useDatabaseTables(TABLES);
   const debts = debtRepository.getAll();
   const topDebts = debts.slice(0, 2);
   const isDark = useColorScheme() === 'dark';

@@ -37,10 +37,24 @@ import {
   DEFAULT_INCOME_CATEGORIES,
   DEFAULT_SETTINGS,
 } from './initialData';
+import {
+  loadStoredTables,
+  monthOf,
+  MonthSet,
+  removeLegacyStorage,
+  writeStoredTables,
+} from './storage';
 
-const DB_STORAGE_KEY = 'ppf_local_database_v1';
 const DB_VERSION_KEY = 'ppf_db_schema_version';
 const CURRENT_SCHEMA_VERSION = 1;
+
+/**
+ * Earlier builds seeded example transactions, tasks, habits and budgets on first launch,
+ * always under fixed ids containing this marker — no repository generates ids like it.
+ */
+const SAMPLE_ID_MARKER = '_seed_';
+/** The example budgets' limits, keyed by category id (`overall` for the monthly total). */
+const SAMPLE_BUDGET_LIMITS: Record<string, number> = { overall: 2500000, cat_exp_food: 600000 };
 
 export interface DatabaseTables {
   accounts: Record<string, Account>;
@@ -96,7 +110,11 @@ class DatabaseEngine {
 
   /** Pending-write bookkeeping for the batched persist. */
   private persistTimer: ReturnType<typeof setTimeout> | null = null;
-  private hasUnsavedChanges = false;
+  /** What changed since the last successful save — exactly what the next save writes. */
+  private unsavedTables = new Set<TableName>();
+  private unsavedMonths: MonthSet = new Set();
+  /** Data came from the old single-key format; that key is removed once re-saved. */
+  private legacyKeyPending = false;
   private isWriting = false;
   private writeAgainWhenDone = false;
 
@@ -156,15 +174,15 @@ class DatabaseEngine {
     // init would otherwise wait forever for an event that already happened — which is how
     // the theme and PIN silently failed to load on some launches.
     if (this.isInitialized) {
-      this.markAllDirty();
+      this.markAllForListeners();
       this.notify();
       return;
     }
 
     try {
-      const stored = await AsyncStorage.getItem(DB_STORAGE_KEY);
-      if (stored) {
-        const parsed = JSON.parse(stored);
+      const stored = await loadStoredTables();
+      if (stored.source !== 'none') {
+        const parsed: any = stored.tables;
         this.tables = {
           ...this.getEmptyDatabase(),
           ...parsed,
@@ -178,12 +196,23 @@ class DatabaseEngine {
         if (parsed.settings?.hasCompletedOnboarding === undefined) {
           this.tables.settings.hasCompletedOnboarding = true;
         }
+        if (stored.source === 'legacy') {
+          // Convert to the split layout: everything is re-saved under the new keys, and
+          // the old key is removed only once that write has succeeded (see flush).
+          this.legacyKeyPending = true;
+          this.markAllDirty();
+          this.persist();
+        } else {
+          // A previous conversion may have stopped after writing but before cleaning up.
+          void removeLegacyStorage().catch(() => {});
+        }
+        this.removeLegacySampleData();
         // Run migration if needed
         await this.runMigrations();
       } else {
-        // Initial setup with starter sample data for instant exploration
+        // A fresh install starts empty: no example entries to mistake for real ones.
         this.tables = this.getEmptyDatabase();
-        this.seedInitialSampleData();
+        this.markAllDirty();
         this.persist();
       }
     } catch (e) {
@@ -200,261 +229,72 @@ class DatabaseEngine {
       if (state !== 'active') void this.flush();
     });
 
-    this.markAllDirty();
+    this.markAllForListeners();
     this.notify();
   }
 
-  private seedInitialSampleData() {
-    const today = new Date();
-    const dStr = (offsetDays: number) => {
-      const d = new Date(today);
-      d.setDate(d.getDate() - offsetDays);
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, '0');
-      const day = String(d.getDate()).padStart(2, '0');
-      return `${y}-${m}-${day}`;
-    };
+  /**
+   * Removes the example entries older builds seeded on first launch. Runs on every load
+   * and is a no-op once they are gone. Only rows still exactly as seeded are removed:
+   * an example the user has since edited, or a habit they have been checking off, has
+   * become theirs. (createdAt and updatedAt were stamped by separate calls when seeding,
+   * so "unchanged" allows them to differ by a moment.)
+   */
+  private removeLegacySampleData(): void {
+    const t = this.tables;
+    const isSample = (id: string) => id.includes(SAMPLE_ID_MARKER);
+    const unchanged = (r: { createdAt: string; updatedAt: string }) =>
+      Math.abs(Date.parse(r.updatedAt) - Date.parse(r.createdAt)) < 1000;
+    const touched = new Set<TableName>();
 
-    // Seed a few realistic transactions
-    const sampleTx: Transaction[] = [
-      {
-        id: 'tx_seed_1',
-        type: 'INCOME',
-        amountMinor: 4000000, // ₹40,000.00
-        accountId: 'acc_sbi_default',
-        categoryId: 'cat_inc_salary',
-        date: dStr(2),
-        time: '09:30',
-        note: 'August Monthly Salary',
-        tags: ['Job'],
-        createdAt: new Date(Date.now() - 86400000 * 2).toISOString(),
-        updatedAt: new Date(Date.now() - 86400000 * 2).toISOString(),
-      },
-      {
-        id: 'tx_seed_2',
-        type: 'EXPENSE',
-        amountMinor: 45000, // ₹450.00
-        accountId: 'acc_sbi_default',
-        categoryId: 'cat_exp_food',
-        date: dStr(0),
-        time: '13:15',
-        note: 'Healthy lunch bowl with friends',
-        tags: ['Friends', 'Lunch'],
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      },
-      {
-        id: 'tx_seed_3',
-        type: 'EXPENSE',
-        amountMinor: 18000, // ₹180.00
-        accountId: 'acc_cash_default',
-        categoryId: 'cat_exp_travel',
-        date: dStr(0),
-        time: '10:00',
-        note: 'Metro & Auto commute',
-        tags: ['Commute'],
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      },
-      {
-        id: 'tx_seed_4',
-        type: 'TRANSFER',
-        amountMinor: 200000, // ₹2,000.00
-        accountId: 'acc_sbi_default',
-        destinationAccountId: 'acc_cash_default',
-        date: dStr(1),
-        time: '17:45',
-        note: 'ATM cash withdrawal for weekly expenses',
-        createdAt: new Date(Date.now() - 86400000).toISOString(),
-        updatedAt: new Date(Date.now() - 86400000).toISOString(),
-      },
-      {
-        id: 'tx_seed_5',
-        type: 'EXPENSE',
-        amountMinor: 150000, // ₹1,500.00
-        accountId: 'acc_sbi_default',
-        categoryId: 'cat_exp_bills',
-        date: dStr(3),
-        time: '19:30',
-        note: 'Electricity & Broadband Bill',
-        tags: ['Utilities'],
-        createdAt: new Date(Date.now() - 86400000 * 3).toISOString(),
-        updatedAt: new Date(Date.now() - 86400000 * 3).toISOString(),
-      },
-    ];
+    for (const tx of Object.values(t.transactions)) {
+      if (isSample(tx.id) && unchanged(tx)) {
+        delete t.transactions[tx.id];
+        touched.add('transactions');
+      }
+    }
 
-    sampleTx.forEach((tx) => {
-      this.tables.transactions[tx.id] = tx;
-    });
+    for (const task of Object.values(t.tasks)) {
+      if (isSample(task.id) && unchanged(task)) {
+        delete t.tasks[task.id];
+        touched.add('tasks');
+      }
+    }
 
-    // Seed tasks
-    const sampleTasks: Task[] = [
-      {
-        id: 'task_seed_1',
-        title: 'Review monthly utility bills & electricity meter',
-        description: 'Verify electricity bill payment before deadline',
-        status: 'TODO',
-        priority: 'HIGH',
-        dueDate: dStr(0),
-        dueTime: '19:30',
-        tags: ['Finance', 'Home'],
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      },
-      {
-        id: 'task_seed_2',
-        title: 'Complete deep work coding sprint',
-        description: 'Implement offline database transactions & validation',
-        status: 'IN_PROGRESS',
-        priority: 'URGENT',
-        dueDate: dStr(0),
-        dueTime: '16:00',
-        tags: ['Code'],
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      },
-      {
-        id: 'task_seed_3',
-        title: 'Buy groceries & weekly organic vegetables',
-        description: 'Almonds, fresh greens, oats and dairy',
-        status: 'COMPLETED',
-        priority: 'MEDIUM',
-        dueDate: dStr(0),
-        completedAt: new Date().toISOString(),
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      },
-    ];
+    for (const habit of Object.values(t.habits)) {
+      if (!isSample(habit.id) || !unchanged(habit)) continue;
+      const logs = Object.values(t.habitLogs).filter((l) => l.habitId === habit.id);
+      if (logs.some((l) => !isSample(l.id))) continue;
+      logs.forEach((l) => delete t.habitLogs[l.id]);
+      delete t.habits[habit.id];
+      touched.add('habits').add('habitLogs');
+    }
 
-    sampleTasks.forEach((t) => {
-      this.tables.tasks[t.id] = t;
-    });
+    for (const session of Object.values(t.focusSessions)) {
+      if (isSample(session.id)) {
+        delete t.focusSessions[session.id];
+        touched.add('focusSessions');
+      }
+    }
 
-    // Seed habits
-    const sampleHabits: Habit[] = [
-      {
-        id: 'habit_seed_1',
-        name: 'Morning Workout & Stretch',
-        description: '30 minutes bodyweight or gym routine',
-        icon: 'Dumbbell',
-        color: '#10b981',
-        frequency: 'DAILY',
-        targetDaysPerWeek: 7,
-        reminderTimes: ['07:00'],
-        startDate: dStr(14),
-        isActive: true,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      },
-      {
-        id: 'habit_seed_2',
-        name: 'Read 20 pages book',
-        description: 'Philosophy or technical architecture',
-        icon: 'BookOpen',
-        color: '#3b82f6',
-        frequency: 'DAILY',
-        targetDaysPerWeek: 7,
-        reminderTimes: ['21:30'],
-        startDate: dStr(14),
-        isActive: true,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      },
-      {
-        id: 'habit_seed_3',
-        name: 'Meditate & Mindfulness',
-        description: '10 minutes breathwork',
-        icon: 'Sparkles',
-        color: '#8b5cf6',
-        frequency: 'DAILY',
-        targetDaysPerWeek: 7,
-        reminderTimes: ['08:00'],
-        startDate: dStr(14),
-        isActive: true,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      },
-    ];
+    // Example budgets share their id scheme with real ones, so they are recognised by
+    // their exact seeded limit as well as being unchanged.
+    for (const budget of Object.values(t.budgets)) {
+      const key = budget.categoryId ?? 'overall';
+      if (SAMPLE_BUDGET_LIMITS[key] === budget.limitMinor && unchanged(budget)) {
+        delete t.budgets[budget.id];
+        touched.add('budgets');
+      }
+    }
 
-    sampleHabits.forEach((h) => {
-      this.tables.habits[h.id] = h;
-    });
-
-    // Seed habit logs for streaks
-    const sampleLogs: HabitLog[] = [
-      {
-        id: 'log_seed_1',
-        habitId: 'habit_seed_1',
-        date: dStr(0),
-        completedAt: new Date().toISOString(),
-      },
-      {
-        id: 'log_seed_2',
-        habitId: 'habit_seed_2',
-        date: dStr(0),
-        completedAt: new Date().toISOString(),
-      },
-      {
-        id: 'log_seed_3',
-        habitId: 'habit_seed_1',
-        date: dStr(1),
-        completedAt: new Date().toISOString(),
-      },
-      {
-        id: 'log_seed_4',
-        habitId: 'habit_seed_2',
-        date: dStr(1),
-        completedAt: new Date().toISOString(),
-      },
-      {
-        id: 'log_seed_5',
-        habitId: 'habit_seed_3',
-        date: dStr(1),
-        completedAt: new Date().toISOString(),
-      },
-    ];
-
-    sampleLogs.forEach((l) => {
-      this.tables.habitLogs[l.id] = l;
-    });
-
-    // Seed focus session
-    const sampleFocus: FocusSession = {
-      id: 'focus_seed_1',
-      taskId: 'task_seed_2',
-      taskTitle: 'Complete deep work coding sprint',
-      durationSeconds: 1500,
-      targetDurationSeconds: 1500,
-      completed: true,
-      interrupted: false,
-      sessionType: 'FOCUS',
-      date: dStr(0),
-      timestamp: new Date().toISOString(),
-    };
-    this.tables.focusSessions[sampleFocus.id] = sampleFocus;
-
-    // Seed monthly budget
-    const currentMonthKey = dStr(0).substring(0, 7);
-    this.tables.budgets[`budget_overall_${currentMonthKey}`] = {
-      id: `budget_overall_${currentMonthKey}`,
-      monthKey: currentMonthKey,
-      categoryId: null,
-      limitMinor: 2500000, // ₹25,000 monthly limit
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-
-    this.tables.budgets[`budget_food_${currentMonthKey}`] = {
-      id: `budget_food_${currentMonthKey}`,
-      monthKey: currentMonthKey,
-      categoryId: 'cat_exp_food',
-      limitMinor: 600000, // ₹6,000 food limit
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-
-    // Reconcile initial balances
-    this.reconcileAllAccountBalances();
+    if (touched.size === 0) return;
+    this.markDirty(...touched);
+    if (touched.has('transactions')) {
+      // The example transactions moved account balances; recomputing also persists.
+      this.reconcileAllAccountBalances();
+    } else {
+      this.persist();
+    }
   }
 
   private async runMigrations() {
@@ -468,9 +308,7 @@ class DatabaseEngine {
 
   /** Marks the database dirty and schedules a batched write (or writes through). */
   private persist() {
-    this.hasUnsavedChanges = true;
-
-    if (WRITE_THROUGH_TABLES.some((t) => this.dirtyTables.has(t))) {
+    if (WRITE_THROUGH_TABLES.some((t) => this.unsavedTables.has(t))) {
       void this.flush();
       return;
     }
@@ -507,21 +345,29 @@ class DatabaseEngine {
     try {
       do {
         this.writeAgainWhenDone = false;
-        if (!this.hasUnsavedChanges) break;
-        this.hasUnsavedChanges = false;
+        if (!this.hasUnsaved()) break;
+        // Take the pending set; anything changed while this write is in flight lands in a
+        // fresh one and is written by the next pass of the loop.
+        const tables = this.unsavedTables;
+        const months = this.unsavedMonths;
+        this.unsavedTables = new Set();
+        this.unsavedMonths = new Set();
 
         try {
-          const serialised = JSON.stringify(this.tables);
-          await AsyncStorage.setItem(DB_STORAGE_KEY, serialised);
-          await AsyncStorage.setItem(DB_VERSION_KEY, String(CURRENT_SCHEMA_VERSION));
+          await writeStoredTables(this.tables, tables, months, CURRENT_SCHEMA_VERSION);
+          if (this.legacyKeyPending) {
+            await removeLegacyStorage();
+            this.legacyKeyPending = false;
+          }
         } catch (e) {
-          // Put the flag back so a later write or flush retries instead of silently
+          // Put the work back so a later write or flush retries instead of silently
           // dropping the change, and stop looping so a failing store can't spin.
-          this.hasUnsavedChanges = true;
+          tables.forEach((t) => this.unsavedTables.add(t));
+          this.addUnsavedMonths(months);
           console.error('Failed to persist database to storage:', e);
           break;
         }
-      } while (this.writeAgainWhenDone || this.hasUnsavedChanges);
+      } while (this.writeAgainWhenDone || this.hasUnsaved());
     } finally {
       this.isWriting = false;
     }
@@ -533,14 +379,62 @@ class DatabaseEngine {
   }
 
   /** Marks tables as changed so subscribers can skip work for the ones that didn't. */
+  /**
+   * A per-table counter bumped on every change, never reset. Unlike the dirty set (which
+   * is drained by each notification) it lets a cache built outside React — such as the
+   * habit-log index — tell whether its table has changed since it was built, even though
+   * the engine mutates tables in place and their object identity says nothing.
+   */
+  private tableVersions = new Map<TableName, number>();
+
+  public getTableVersion(table: TableName): number {
+    return this.tableVersions.get(table) ?? 0;
+  }
+
+  /** Data in these tables changed: tell listeners, and save them (every month of
+   *  `transactions`, unless the caller knows which months changed). */
   private markDirty(...tables: TableName[]) {
-    tables.forEach((t) => this.dirtyTables.add(t));
+    this.markChanged(tables, 'all');
+  }
+
+  private markChanged(tables: TableName[], transactionMonths: MonthSet) {
+    tables.forEach((t) => {
+      this.dirtyTables.add(t);
+      this.tableVersions.set(t, this.getTableVersion(t) + 1);
+      this.unsavedTables.add(t);
+    });
+    if (tables.includes('transactions')) this.addUnsavedMonths(transactionMonths);
+  }
+
+  /** Tell listeners about these tables without scheduling a save — nothing changed in
+   *  storage terms (a load, or a rolled-back transaction). */
+  private markForListeners(tables: TableName[]) {
+    tables.forEach((t) => {
+      this.dirtyTables.add(t);
+      this.tableVersions.set(t, this.getTableVersion(t) + 1);
+    });
+  }
+
+  private markAllForListeners() {
+    this.markForListeners(Object.keys(this.tables) as TableName[]);
+  }
+
+  private addUnsavedMonths(months: MonthSet) {
+    if (this.unsavedMonths === 'all') return;
+    if (months === 'all') this.unsavedMonths = 'all';
+    else months.forEach((m) => (this.unsavedMonths as Set<string>).add(m));
+  }
+
+  private hasUnsaved(): boolean {
+    return (
+      this.unsavedTables.size > 0 || this.unsavedMonths === 'all' || this.unsavedMonths.size > 0
+    );
   }
 
   /** Everything changed — used for load, restore and reset, where per-table tracking
    *  would be both wrong and pointless. */
   private markAllDirty() {
-    (Object.keys(this.tables) as TableName[]).forEach((t) => this.dirtyTables.add(t));
+    this.markDirty(...(Object.keys(this.tables) as TableName[]));
   }
 
   /** Current change set, for a caller that needs it outside a notification. */
@@ -569,46 +463,25 @@ class DatabaseEngine {
     });
   }
 
-  /**
-   * Every repo write replaces a whole record (`table[id] = newRecord`) or deletes one —
-   * never mutates a record's fields in place — so a snapshot only needs to protect each
-   * table's id->record map, not deep-clone every record's contents. This is what makes a
-   * shallow one-level-per-table clone a correct (and much cheaper) stand-in for the old
-   * JSON.parse(JSON.stringify(...)) full-tree clone, which re-serialized the entire
-   * database — including every transaction, note, and habit log ever recorded — on EVERY
-   * single write, synchronously, no matter how small that write was.
-   */
-  private shallowCloneTables(): DatabaseTables {
-    const t = this.tables;
-    return {
-      accounts: { ...t.accounts },
-      categories: { ...t.categories },
-      transactions: { ...t.transactions },
-      budgets: { ...t.budgets },
-      recurringTransactions: { ...t.recurringTransactions },
-      tasks: { ...t.tasks },
-      habits: { ...t.habits },
-      habitLogs: { ...t.habitLogs },
-      focusSessions: { ...t.focusSessions },
-      documents: { ...t.documents },
-      widgetConfigs: { ...t.widgetConfigs },
-      reminders: { ...t.reminders },
-      routines: { ...t.routines },
-      savingsGoals: { ...t.savingsGoals },
-      debts: { ...t.debts },
-      notes: { ...t.notes },
-      settings: t.settings,
-    };
-  }
+  /** The proxy of the transaction in progress, so a nested one joins it (see below). */
+  private activeTransaction: DatabaseTables | null = null;
 
   /**
    * ATOMIC TRANSACTION RUNNER (Rule 10):
-   * All mutations inside the transaction callback execute on a clone snapshot.
-   * If any error is thrown, the entire operation is rolled back and no state changes persist.
+   * If the callback throws, every change it made is reverted and no state change persists.
+   *
+   * Rollback uses an undo journal rather than a snapshot. Every repo write replaces a
+   * whole record (`table[id] = newRecord`), deletes one, or replaces a whole table — never
+   * mutates a record's fields in place — so recording the previous value of each key the
+   * callback sets or deletes is enough to put everything back. The old approach copied
+   * every table up front (all transactions, all habit logs, ...) on every single write,
+   * however small, just in case; the journal costs one entry per change actually made.
+   *
+   * A transaction started from inside another one's callback joins it: it runs against
+   * the same journal, so an error in the outer callback also reverts the inner writes.
    */
   public runTransaction<T>(callback: (db: DatabaseTables) => T): T {
-    // Snapshot clone for rollback safety
-    const snapshot = this.shallowCloneTables();
+    if (this.activeTransaction) return callback(this.activeTransaction);
 
     /**
      * Records which tables the callback reached for.
@@ -620,28 +493,80 @@ class DatabaseEngine {
      * under-reporting would leave stale data on screen.
      */
     const touched = new Set<TableName>();
+    // Which months of `transactions` changed, so only those storage keys are rewritten.
+    const changedMonths = new Set<string>();
+    let transactionsReplaced = false;
+    const undo: Array<() => void> = [];
+    const journaled = new WeakMap<object, object>();
+    const has = (o: object, key: PropertyKey) => Object.prototype.hasOwnProperty.call(o, key);
+
+    // Each table is handed out wrapped, so key-level writes and deletes are journaled.
+    const journal = <V,>(name: string, table: V): V => {
+      const isTransactions = name === 'transactions';
+      if (table === null || typeof table !== 'object') return table;
+      const existing = journaled.get(table as object);
+      if (existing) return existing as V;
+      const proxy = new Proxy(table as Record<PropertyKey, unknown>, {
+        set: (target, key, value) => {
+          const hadKey = has(target, key);
+          const previous = target[key as string];
+          if (isTransactions) {
+            if (hadKey) changedMonths.add(monthOf(previous as any));
+            changedMonths.add(monthOf(value));
+          }
+          undo.push(() => {
+            if (hadKey) target[key as string] = previous;
+            else delete target[key as string];
+          });
+          target[key as string] = value;
+          return true;
+        },
+        deleteProperty: (target, key) => {
+          if (has(target, key)) {
+            const previous = target[key as string];
+            if (isTransactions) changedMonths.add(monthOf(previous as any));
+            undo.push(() => {
+              target[key as string] = previous;
+            });
+            delete target[key as string];
+          }
+          return true;
+        },
+      });
+      journaled.set(table as object, proxy);
+      return proxy as V;
+    };
+
     const tracked = new Proxy(this.tables, {
       get: (target, prop: string) => {
         touched.add(prop as TableName);
-        return target[prop as TableName];
+        return journal(prop, target[prop as TableName]);
       },
       set: (target, prop: string, value) => {
         touched.add(prop as TableName);
+        if (prop === 'transactions') transactionsReplaced = true;
+        const previous = target[prop as TableName];
+        undo.push(() => {
+          (target as any)[prop] = previous;
+        });
         (target as any)[prop] = value;
         return true;
       },
     });
 
+    this.activeTransaction = tracked;
     try {
       const result = callback(tracked as DatabaseTables);
-      this.markDirty(...touched);
+      this.activeTransaction = null;
+      this.markChanged([...touched], transactionsReplaced ? 'all' : changedMonths);
       this.persist();
       this.notify();
       return result;
     } catch (error) {
-      // Rollback
-      this.tables = snapshot;
-      this.markAllDirty();
+      this.activeTransaction = null;
+      // Rollback, newest change first, so a key written twice ends at its original value.
+      for (let i = undo.length - 1; i >= 0; i--) undo[i]();
+      this.markForListeners([...touched]);
       this.notify();
       console.error('Transaction rolled back due to error:', error);
       throw error;
@@ -754,7 +679,6 @@ class DatabaseEngine {
   /**
    * Erases every user record (transactions, tasks, habits, budgets, recurring rules,
    * focus sessions) and restores the factory accounts, categories and settings.
-   * Deliberately does NOT re-seed the demo data — see resetToFactoryDefaults().
    *
    * Documents are carried over untouched: they're files on disk, not app data, and this
    * table holds only their metadata — wiping it here would orphan the underlying files
@@ -764,19 +688,6 @@ class DatabaseEngine {
     const documents = this.tables.documents;
     const widgetConfigs = this.tables.widgetConfigs;
     this.tables = { ...this.getEmptyDatabase(), documents, widgetConfigs };
-    this.markAllDirty();
-    this.persist();
-    this.notify();
-  }
-
-  /** Wipes everything and re-seeds the demo transactions/tasks/habits. Used only for
-   *  a fresh install; "Reset Data" in Settings calls resetAllData() so the demo rows
-   *  don't reappear and make the reset look like it did nothing. */
-  public resetToFactoryDefaults(): void {
-    const documents = this.tables.documents;
-    const widgetConfigs = this.tables.widgetConfigs;
-    this.tables = { ...this.getEmptyDatabase(), documents, widgetConfigs };
-    this.seedInitialSampleData();
     this.markAllDirty();
     this.persist();
     this.notify();

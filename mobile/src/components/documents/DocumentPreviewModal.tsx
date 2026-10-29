@@ -108,7 +108,7 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
               )}
               {textError && (
                 <View className="flex-1 items-center justify-center px-8">
-                  <Text className="text-xs text-ink-500 text-center">Couldn't read this file's contents.</Text>
+                  <Text className="text-xs text-ink-600 dark:text-ink-500 text-center">Couldn't read this file's contents.</Text>
                 </View>
               )}
               {textContent != null && (
@@ -122,14 +122,14 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
           {kind === 'unsupported' && (
             <View className="flex-1 items-center justify-center px-8 gap-3">
               <View className="w-14 h-14 rounded-2xl bg-ink-100 dark:bg-ink-800 items-center justify-center">
-                <IconHelper name={iconName} size={26} color={ink[400]} />
+                <IconHelper name={iconName} size={26} color={ink[500]} />
               </View>
               <View className="items-center gap-1">
                 <View className="flex-row items-center gap-1.5">
-                  <FileWarning size={14} color={ink[400]} />
+                  <FileWarning size={14} color={ink[500]} />
                   <Text className="text-xs font-semibold text-ink-700 dark:text-ink-300">No in-app preview for this file type</Text>
                 </View>
-                <Text className="text-[11px] text-ink-400 text-center">
+                <Text className="text-[11px] text-ink-600 dark:text-ink-400 text-center">
                   Share it to open it with another app on your phone instead.
                 </Text>
               </View>

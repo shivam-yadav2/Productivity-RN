@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { View, Text, Pressable, ScrollView } from 'react-native';
 import { analyticsService } from '../../services/analyticsService';
-import { useDatabase } from '../../context/DatabaseContext';
+import { useDatabaseTables } from '../../context/DatabaseContext';
+import type { TableName } from '../../database/db';
 import { formatCurrency } from '../../utils/currency';
 import { IconHelper } from '../ui/IconHelper';
 import { AnimatedBar } from '../ui/AnimatedBar';
@@ -9,6 +10,9 @@ import { FadeSwap } from '../ui/FadeSwap';
 import { CashFlowCalendar } from './CashFlowCalendar';
 import { SpendingTrendsCard } from './SpendingTrendsCard';
 import { cn } from '../../utils/cn';
+
+/** Every table this component reads, directly or through the services it calls. */
+const TABLES: TableName[] = ['transactions', 'categories', 'accounts', 'settings'];
 
 type Period = 'today' | 'week' | 'month' | 'last_month' | 'year' | 'all';
 
@@ -22,10 +26,15 @@ const PERIODS: { key: Period; label: string }[] = [
 ];
 
 export const FinanceAnalyticsView: React.FC = () => {
-  const { db } = useDatabase();
+  const db = useDatabaseTables(TABLES);
   const [period, setPeriod] = useState<Period>('month');
 
-  const analytics = analyticsService.getAnalyticsForPeriod(period);
+  // A pass over the ledger — only redone when the period or the data behind it changes.
+  const analytics = useMemo(
+    () => analyticsService.getAnalyticsForPeriod(period),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [period, db.transactions, db.categories, db.accounts]
+  );
   const currency = db.settings.currency || 'INR';
 
   return (
@@ -49,7 +58,7 @@ export const FinanceAnalyticsView: React.FC = () => {
               <Text
                 className={cn(
                   'text-xs font-semibold',
-                  period === item.key ? 'text-ink-900 dark:text-ink-100' : 'text-ink-500'
+                  period === item.key ? 'text-ink-900 dark:text-ink-100' : 'text-ink-600 dark:text-ink-500'
                 )}
               >
                 {item.label}
@@ -65,7 +74,7 @@ export const FinanceAnalyticsView: React.FC = () => {
       <View className="flex-row gap-3">
         {/* Income Card */}
         <View className="flex-1 p-4 bg-surface dark:bg-surface-dark border border-ink-200 dark:border-ink-800 rounded-lg flex-col gap-1">
-          <Text className="text-[10px] uppercase tracking-wider font-bold text-ink-500">Total Income</Text>
+          <Text className="text-[11px] uppercase tracking-wider font-bold text-ink-600 dark:text-ink-500">Total Income</Text>
           <Text className="text-xl font-light text-emerald-600 dark:text-emerald-400">
             {formatCurrency(analytics.totalIncomeMinor, currency)}
           </Text>
@@ -73,7 +82,7 @@ export const FinanceAnalyticsView: React.FC = () => {
 
         {/* Expenses Card */}
         <View className="flex-1 p-4 bg-surface dark:bg-surface-dark border border-ink-200 dark:border-ink-800 rounded-lg flex-col gap-1">
-          <Text className="text-[10px] uppercase tracking-wider font-bold text-ink-500">Total Expenses</Text>
+          <Text className="text-[11px] uppercase tracking-wider font-bold text-ink-600 dark:text-ink-500">Total Expenses</Text>
           <Text className="text-xl font-light text-orange-600 dark:text-orange-400">
             {formatCurrency(analytics.totalExpenseMinor, currency)}
           </Text>
@@ -84,7 +93,7 @@ export const FinanceAnalyticsView: React.FC = () => {
       <View className="flex-col gap-3 p-5 bg-surface dark:bg-surface-dark border border-ink-200 dark:border-ink-800 rounded-lg">
         <View className="flex-row items-center justify-between border-b border-ink-100 dark:border-ink-800 pb-3">
           <View className="flex-col">
-            <Text className="text-xs font-bold uppercase tracking-wider text-ink-500 dark:text-ink-400">
+            <Text className="text-xs font-bold uppercase tracking-wider text-ink-600 dark:text-ink-400">
               Net Savings
             </Text>
             <Text
@@ -101,7 +110,7 @@ export const FinanceAnalyticsView: React.FC = () => {
           </View>
 
           <View className="flex-col items-end">
-            <Text className="text-xs font-bold uppercase tracking-wider text-ink-500 dark:text-ink-400">
+            <Text className="text-xs font-bold uppercase tracking-wider text-ink-600 dark:text-ink-400">
               Savings Rate
             </Text>
             <Text className="text-2xl font-light text-ink-900 dark:text-ink-100 mt-0.5">
@@ -113,14 +122,14 @@ export const FinanceAnalyticsView: React.FC = () => {
         {/* Secondary metric pills */}
         <View className="flex-row gap-2 pt-1">
           <View className="flex-1 p-3 bg-ink-50 dark:bg-ink-800 border border-ink-200 dark:border-ink-700 rounded-md flex-col gap-0.5">
-            <Text className="text-[10px] text-ink-500 font-medium uppercase tracking-wider">Avg Daily Spend</Text>
+            <Text className="text-[11px] text-ink-600 dark:text-ink-500 font-medium uppercase tracking-wider">Avg Daily Spend</Text>
             <Text className="font-medium text-ink-900 dark:text-ink-100 text-xs">
               {formatCurrency(analytics.avgDailyExpenseMinor, currency)}
             </Text>
           </View>
 
           <View className="flex-1 p-3 bg-ink-50 dark:bg-ink-800 border border-ink-200 dark:border-ink-700 rounded-md flex-col gap-0.5">
-            <Text className="text-[10px] text-ink-500 font-medium uppercase tracking-wider">Largest Expense</Text>
+            <Text className="text-[11px] text-ink-600 dark:text-ink-500 font-medium uppercase tracking-wider">Largest Expense</Text>
             <Text numberOfLines={1} className="font-medium text-ink-900 dark:text-ink-100 text-xs">
               {analytics.largestTransaction
                 ? formatCurrency(analytics.largestTransaction.amountMinor, currency)
@@ -138,14 +147,14 @@ export const FinanceAnalyticsView: React.FC = () => {
       {/* Spending By Category */}
       <View className="flex-col gap-3 p-5 bg-surface dark:bg-surface-dark border border-ink-200 dark:border-ink-800 rounded-lg">
         <View className="flex-row items-center justify-between">
-          <Text className="text-xs font-bold uppercase tracking-wider text-ink-500 dark:text-ink-400">
+          <Text className="text-xs font-bold uppercase tracking-wider text-ink-600 dark:text-ink-400">
             Spending by Category
           </Text>
-          <Text className="text-xs text-ink-500">{analytics.categoryBreakdown.length} Categories</Text>
+          <Text className="text-xs text-ink-600 dark:text-ink-500">{analytics.categoryBreakdown.length} Categories</Text>
         </View>
 
         {analytics.categoryBreakdown.length === 0 ? (
-          <Text className="text-xs text-ink-500 py-3 text-center">No expense data in this period.</Text>
+          <Text className="text-xs text-ink-600 dark:text-ink-500 py-3 text-center">No expense data in this period.</Text>
         ) : (
           <View className="flex-col gap-3">
             {analytics.categoryBreakdown.map((cat, idx) => (
@@ -164,7 +173,7 @@ export const FinanceAnalyticsView: React.FC = () => {
                   </View>
 
                   <View className="flex-row items-center gap-2 shrink-0">
-                    <Text className="text-ink-500 text-[11px]">{cat.percentage}%</Text>
+                    <Text className="text-ink-600 dark:text-ink-500 text-[11px]">{cat.percentage}%</Text>
                     <Text className="text-xs font-medium text-ink-900 dark:text-ink-100">
                       {formatCurrency(cat.totalMinor, currency)}
                     </Text>
@@ -187,7 +196,7 @@ export const FinanceAnalyticsView: React.FC = () => {
       {/* Spending By Account */}
       {analytics.accountBreakdown.length > 0 && (
         <View className="flex-col gap-3 p-5 bg-surface dark:bg-surface-dark border border-ink-200 dark:border-ink-800 rounded-lg">
-          <Text className="text-xs font-bold uppercase tracking-wider text-ink-500 dark:text-ink-400">
+          <Text className="text-xs font-bold uppercase tracking-wider text-ink-600 dark:text-ink-400">
             Spending by Account
           </Text>
           <View className="flex-col gap-2">
@@ -208,7 +217,7 @@ export const FinanceAnalyticsView: React.FC = () => {
                   </Text>
                 </View>
                 <View className="flex-row items-center gap-2 shrink-0">
-                  <Text className="text-[11px] text-ink-500">{acc.percentage}%</Text>
+                  <Text className="text-[11px] text-ink-600 dark:text-ink-500">{acc.percentage}%</Text>
                   <Text className="text-xs font-medium text-ink-900 dark:text-ink-100">
                     {formatCurrency(acc.totalMinor, currency)}
                   </Text>

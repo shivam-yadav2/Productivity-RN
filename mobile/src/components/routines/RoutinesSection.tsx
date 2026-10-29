@@ -2,13 +2,17 @@ import React, { useMemo, useState } from 'react';
 import { View, Text, Pressable, TextInput, Alert, useColorScheme } from 'react-native';
 import { Moon, Plus, X, Play } from 'lucide-react-native';
 import { Routine, DEFAULT_NIGHT_STEPS } from '../../types';
-import { useDatabase } from '../../context/DatabaseContext';
+import { useDatabaseTables } from '../../context/DatabaseContext';
+import type { TableName } from '../../database/db';
 import { routineRepository } from '../../database/repositories/routineRepo';
 import { syncRoutineAlarm, clearRoutineAlarm } from '../../services/routineService';
 import { DateField } from '../ui/DateField';
 import { audioService } from '../../services/audioService';
 import { ink, accent } from '../../utils/theme';
 import { cn } from '../../utils/cn';
+
+/** Every table this component reads, directly or through the services it calls. */
+const TABLES: TableName[] = ['routines'];
 
 interface RoutinesSectionProps {
   onRunRoutine: (routine: Routine) => void;
@@ -18,7 +22,7 @@ const WIND_DOWN_OPTIONS = [0, 15, 30, 45];
 
 /** Create and manage routines — an alarm with a checklist and a wind-down. */
 export const RoutinesSection: React.FC<RoutinesSectionProps> = ({ onRunRoutine }) => {
-  const { db } = useDatabase();
+  const db = useDatabaseTables(TABLES);
   const isDark = useColorScheme() === 'dark';
 
   const [isCreating, setIsCreating] = useState(false);
@@ -81,7 +85,7 @@ export const RoutinesSection: React.FC<RoutinesSectionProps> = ({ onRunRoutine }
       <View className="flex-row items-center justify-between">
         <View className="flex-row items-center gap-1.5">
           <Moon size={14} color={ink[500]} />
-          <Text className="text-[10px] font-bold uppercase tracking-wider text-ink-500">
+          <Text className="text-[11px] font-bold uppercase tracking-wider text-ink-600 dark:text-ink-500">
             Routines ({routines.length})
           </Text>
         </View>
@@ -90,7 +94,7 @@ export const RoutinesSection: React.FC<RoutinesSectionProps> = ({ onRunRoutine }
           className="flex-row items-center gap-1 px-2 py-1 rounded-lg active:bg-ink-100 dark:active:bg-ink-800"
         >
           <Plus size={13} color={ink[500]} />
-          <Text className="text-xs font-semibold text-ink-500">New</Text>
+          <Text className="text-xs font-semibold text-ink-600 dark:text-ink-500">New</Text>
         </Pressable>
       </View>
 
@@ -100,7 +104,7 @@ export const RoutinesSection: React.FC<RoutinesSectionProps> = ({ onRunRoutine }
             value={name}
             onChangeText={setName}
             placeholder="Routine name"
-            placeholderTextColor={ink[400]}
+            placeholderTextColor={ink[500]}
             className="px-3 py-2 rounded-xl text-sm bg-surface dark:bg-surface-dark border border-ink-200 dark:border-ink-700 text-ink-900 dark:text-ink-100"
           />
 
@@ -115,7 +119,7 @@ export const RoutinesSection: React.FC<RoutinesSectionProps> = ({ onRunRoutine }
               onChangeText={setStepsText}
               multiline
               placeholder={'Lay out clothes\nWater bottle'}
-              placeholderTextColor={ink[400]}
+              placeholderTextColor={ink[500]}
               className="px-3 py-2 rounded-xl text-sm min-h-[96px] bg-surface dark:bg-surface-dark border border-ink-200 dark:border-ink-700 text-ink-900 dark:text-ink-100"
               style={{ textAlignVertical: 'top' }}
             />
@@ -165,7 +169,7 @@ export const RoutinesSection: React.FC<RoutinesSectionProps> = ({ onRunRoutine }
       )}
 
       {routines.length === 0 && !isCreating ? (
-        <Text className="text-[11px] text-ink-400">
+        <Text className="text-[11px] text-ink-600 dark:text-ink-400">
           A routine rings like an alarm, then walks you through a checklist before bed.
         </Text>
       ) : (
@@ -204,12 +208,12 @@ export const RoutinesSection: React.FC<RoutinesSectionProps> = ({ onRunRoutine }
                   'text-sm font-bold',
                   routine.isEnabled
                     ? 'text-ink-900 dark:text-ink-100'
-                    : 'text-ink-400 dark:text-ink-500'
+                    : 'text-ink-600 dark:text-ink-500'
                 )}
               >
                 {routine.name}
               </Text>
-              <Text className="text-[11px] text-ink-500 mt-0.5" numberOfLines={1}>
+              <Text className="text-[11px] text-ink-600 dark:text-ink-500 mt-0.5" numberOfLines={1}>
                 {routine.time} · {routine.steps.length} steps
                 {routine.windDownMinutes > 0 ? ` · ${routine.windDownMinutes}m wind-down` : ''}
               </Text>
@@ -248,7 +252,7 @@ export const RoutinesSection: React.FC<RoutinesSectionProps> = ({ onRunRoutine }
               accessibilityLabel="Delete routine"
               className="p-1.5 rounded-lg active:bg-rose-50 dark:active:bg-rose-950/40"
             >
-              <X size={15} color={ink[400]} />
+              <X size={15} color={ink[500]} />
             </Pressable>
           </View>
         ))

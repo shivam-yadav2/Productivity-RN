@@ -6,6 +6,7 @@ import { Card } from '../components/ui/Card';
 import { useTheme } from '../context/ThemeContext';
 import { accent } from '../utils/theme';
 import { GUIDE_ENTRY_COUNT } from '../content/guideContent';
+import { HeaderActions } from '../components/ui/HeaderActions';
 
 interface SettingsScreenProps {
   onOpenAccountsManager: () => void;
@@ -13,7 +14,7 @@ interface SettingsScreenProps {
   onOpenGuide: () => void;
 }
 
-export const SettingsScreen: React.FC<SettingsScreenProps> = ({
+const SettingsScreenImpl: React.FC<SettingsScreenProps> = ({
   onOpenAccountsManager,
   onOpenCategoriesManager,
   onOpenGuide,
@@ -23,11 +24,17 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
   return (
     <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 56, gap: 16 }}>
-      <View className="flex flex-col pt-1">
-        <Text className="text-xl font-bold text-ink-900 dark:text-ink-100 tracking-tight">
-          Settings & Privacy
-        </Text>
-        <Text className="text-xs text-ink-500">Local preferences, security, and full offline backups</Text>
+      <View className="flex-row items-center justify-between pt-1">
+        <View className="flex-1 pr-2">
+          <Text
+            accessibilityRole="header"
+            className="text-xl font-bold text-ink-900 dark:text-ink-100 tracking-tight"
+          >
+            Settings
+          </Text>
+          <Text className="text-xs text-ink-600 dark:text-ink-500">Preferences, privacy and backups</Text>
+        </View>
+        <HeaderActions />
       </View>
 
       {/* Above the settings themselves: the answer to "how does this work" belongs where
@@ -43,7 +50,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           <Text className="text-sm font-semibold text-ink-900 dark:text-ink-100">
             How to use this app
           </Text>
-          <Text className="text-[11.5px] text-ink-500 mt-0.5">
+          <Text className="text-[11.5px] text-ink-600 dark:text-ink-500 mt-0.5">
             {GUIDE_ENTRY_COUNT} topics — every feature, and the steps to use it
           </Text>
         </View>
@@ -54,3 +61,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     </ScrollView>
   );
 };
+
+// Memoised: App re-renders whenever a sheet opens or closes, and that should not
+// re-render every mounted tab behind it. App passes stable callbacks, so this holds.
+export const SettingsScreen = React.memo(SettingsScreenImpl);

@@ -59,7 +59,7 @@ export const BalanceHeroCard: React.FC<BalanceHeroCardProps> = ({
             className="font-jakarta-extrabold text-sm text-accentPurple-deep"
           />
           {safeLimitedByBudget && (
-            <Text className="text-[9px] font-bold text-accentPurple-deep opacity-60">BUDGET</Text>
+            <Text className="text-[11px] font-bold text-accentPurple-deep opacity-60">BUDGET</Text>
           )}
         </View>
 

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { useDatabase } from '../../context/DatabaseContext';
+import { useDatabaseReady } from '../../context/DatabaseContext';
 
 interface ScreenBootProps {
   fallback: React.ReactNode;
@@ -21,7 +21,7 @@ interface ScreenBootProps {
  *     so the wait is visible and intentional instead of looking like a hang.
  */
 export const ScreenBoot: React.FC<ScreenBootProps> = ({ fallback, children }) => {
-  const { isReady } = useDatabase();
+  const isReady = useDatabaseReady();
   const [deferred, setDeferred] = useState(false);
 
   useEffect(() => {

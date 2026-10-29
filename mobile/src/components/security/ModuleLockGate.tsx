@@ -2,11 +2,15 @@ import React, { useState } from 'react';
 import { View, Text, Pressable, useColorScheme } from 'react-native';
 import { Lock, Fingerprint } from 'lucide-react-native';
 import { LockableModule } from '../../types';
-import { useDatabase } from '../../context/DatabaseContext';
+import { useDatabaseTables } from '../../context/DatabaseContext';
+import type { TableName } from '../../database/db';
 import { useSecurity } from '../../context/SecurityContext';
 import { Input } from '../ui/Input';
 import { audioService } from '../../services/audioService';
 import { ink, accent } from '../../utils/theme';
+
+/** Every table this component reads, directly or through the services it calls. */
+const TABLES: TableName[] = ['settings'];
 
 interface ModuleLockGateProps {
   module: LockableModule;
@@ -23,7 +27,7 @@ interface ModuleLockGateProps {
  * stops applying is worse than no lock.
  */
 export const ModuleLockGate: React.FC<ModuleLockGateProps> = ({ module, label, children }) => {
-  const { db } = useDatabase();
+  const db = useDatabaseTables(TABLES);
   const { hasPin, unlockWithPin, unlockWithBiometric, isBiometricsAvailable } = useSecurity();
   const isDark = useColorScheme() === 'dark';
 
@@ -70,7 +74,7 @@ export const ModuleLockGate: React.FC<ModuleLockGateProps> = ({ module, label, c
       <Text className="font-jakarta-extrabold text-lg text-ink-900 dark:text-ink-50">
         {label} is locked
       </Text>
-      <Text className="text-xs text-ink-500 text-center mt-1.5 mb-6">
+      <Text className="text-xs text-ink-600 dark:text-ink-500 text-center mt-1.5 mb-6">
         Enter your PIN to open it. Stays unlocked until you close the app.
       </Text>
 
@@ -107,7 +111,7 @@ export const ModuleLockGate: React.FC<ModuleLockGateProps> = ({ module, label, c
           className="flex-row items-center gap-2 mt-4 px-4 py-2 rounded-xl active:bg-ink-100 dark:active:bg-ink-800"
         >
           <Fingerprint size={16} color={ink[500]} />
-          <Text className="text-xs font-semibold text-ink-500">Use biometrics</Text>
+          <Text className="text-xs font-semibold text-ink-600 dark:text-ink-500">Use biometrics</Text>
         </Pressable>
       )}
     </View>

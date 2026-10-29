@@ -13,7 +13,18 @@
  *  - Both `Transfer-Out` and `Transfer-In` may appear for a single move; only the
  *    Out side is imported so the transfer isn't counted twice.
  */
-import * as XLSX from 'xlsx';
+import type * as XLSXTypes from 'xlsx';
+
+/**
+ * The spreadsheet parser is ~12% of the app's whole JavaScript bundle, and Metro runs
+ * every statically imported module at launch — so a top-level import made every cold
+ * start pay for a library that is only used when someone imports a Money Manager file.
+ * Required on first use instead; Metro still bundles it, it just doesn't run it early.
+ */
+function loadXlsx(): typeof XLSXTypes {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  return require('xlsx');
+}
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import { dbEngine } from '../database/db';
@@ -141,9 +152,9 @@ function pickCategoryMeta(name: string) {
 }
 
 /** Reads the workbook into normalised rows, tolerating column reordering. */
-export function parseWorkbook(wb: XLSX.WorkBook): { rows: ParsedRow[]; skipped: number } {
+export function parseWorkbook(wb: XLSXTypes.WorkBook): { rows: ParsedRow[]; skipped: number } {
   const sheet = wb.Sheets[wb.SheetNames[0]];
-  const grid = XLSX.utils.sheet_to_json<any[]>(sheet, { header: 1, raw: true, defval: '' });
+  const grid = loadXlsx().utils.sheet_to_json<any[]>(sheet, { header: 1, raw: true, defval: '' });
   if (!grid.length) return { rows: [], skipped: 0 };
 
   const header = (grid[0] as any[]).map((h) => String(h ?? '').trim().toLowerCase());
@@ -393,8 +404,8 @@ export async function pickAndImportMoneyManager(): Promise<ImportSummary> {
     const isCsv = /\.csv$/i.test(asset.name ?? '');
 
     const wb = isCsv
-      ? XLSX.read(await file.text(), { type: 'string' })
-      : XLSX.read(await file.base64(), { type: 'base64' });
+      ? loadXlsx().read(await file.text(), { type: 'string' })
+      : loadXlsx().read(await file.base64(), { type: 'base64' });
 
     const { rows, skipped } = parseWorkbook(wb);
     if (!rows.length) {

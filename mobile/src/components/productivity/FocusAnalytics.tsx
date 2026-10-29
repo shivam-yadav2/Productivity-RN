@@ -1,10 +1,14 @@
 import React from 'react';
 import { View, Text } from 'react-native';
-import { useDatabase } from '../../context/DatabaseContext';
+import { useDatabaseTables } from '../../context/DatabaseContext';
+import type { TableName } from '../../database/db';
 import { getTodayDateString, getPastDaysList, formatShortDay } from '../../utils/date';
 
+/** Every table this component reads, directly or through the services it calls. */
+const TABLES: TableName[] = ['focusSessions'];
+
 export const FocusAnalytics: React.FC = () => {
-  const { db } = useDatabase();
+  const db = useDatabaseTables(TABLES);
   const sessions = Object.values(db.focusSessions);
   const todayStr = getTodayDateString();
 
@@ -36,30 +40,30 @@ export const FocusAnalytics: React.FC = () => {
     <View className="flex flex-col gap-3">
       <View className="flex-row gap-3">
         <View className="flex-1 p-4 bg-surface dark:bg-surface-dark border border-ink-200 dark:border-ink-800 rounded-lg flex flex-col gap-1">
-          <Text className="text-[10px] uppercase tracking-wider font-bold text-ink-500 dark:text-ink-400">
+          <Text className="text-[11px] uppercase tracking-wider font-bold text-ink-600 dark:text-ink-400">
             Today's Focus
           </Text>
           <Text className="text-2xl font-light tracking-tight text-ink-900 dark:text-ink-100">
-            {todayFocusMinutes} <Text className="text-xs font-normal text-ink-500">mins</Text>
+            {todayFocusMinutes} <Text className="text-xs font-normal text-ink-600 dark:text-ink-500">mins</Text>
           </Text>
         </View>
 
         <View className="flex-1 p-4 bg-surface dark:bg-surface-dark border border-ink-200 dark:border-ink-800 rounded-lg flex flex-col gap-1">
-          <Text className="text-[10px] uppercase tracking-wider font-bold text-ink-500 dark:text-ink-400">
+          <Text className="text-[11px] uppercase tracking-wider font-bold text-ink-600 dark:text-ink-400">
             Total Completed
           </Text>
           <Text className="text-2xl font-light tracking-tight text-ink-900 dark:text-ink-100">
-            {totalCompletedSessions} <Text className="text-xs font-normal text-ink-500">sessions</Text>
+            {totalCompletedSessions} <Text className="text-xs font-normal text-ink-600 dark:text-ink-500">sessions</Text>
           </Text>
         </View>
       </View>
 
       <View className="p-5 bg-surface dark:bg-surface-dark border border-ink-200 dark:border-ink-800 rounded-lg flex flex-col gap-3">
         <View className="flex-row items-center justify-between">
-          <Text className="text-xs font-bold uppercase tracking-wider text-ink-500 dark:text-ink-400">
+          <Text className="text-xs font-bold uppercase tracking-wider text-ink-600 dark:text-ink-400">
             7-Day Focus Trend
           </Text>
-          <Text className="text-[11px] font-medium text-ink-500">{totalFocusMinutes}m Total</Text>
+          <Text className="text-[11px] font-medium text-ink-600 dark:text-ink-500">{totalFocusMinutes}m Total</Text>
         </View>
 
         <View className="flex-row items-end justify-between gap-2 h-24 pt-4">
@@ -70,7 +74,7 @@ export const FocusAnalytics: React.FC = () => {
 
             return (
               <View key={d} className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end">
-                <Text className="text-[10px] font-mono text-ink-500">{mins > 0 ? `${mins}m` : ''}</Text>
+                <Text className="text-[11px] font-mono text-ink-600 dark:text-ink-500">{mins > 0 ? `${mins}m` : ''}</Text>
                 <View className="w-full max-w-[18px] bg-ink-100 dark:bg-ink-800 rounded-t-sm overflow-hidden h-full justify-end">
                   <View
                     className={isToday ? 'w-full rounded-t-sm bg-ink-900 dark:bg-ink-100' : 'w-full rounded-t-sm bg-ink-500 dark:bg-ink-700'}
@@ -80,8 +84,8 @@ export const FocusAnalytics: React.FC = () => {
                 <Text
                   className={
                     isToday
-                      ? 'text-[10px] font-bold tracking-wider text-ink-900 dark:text-ink-100'
-                      : 'text-[10px] font-semibold tracking-wider text-ink-500'
+                      ? 'text-[11px] font-bold tracking-wider text-ink-900 dark:text-ink-100'
+                      : 'text-[11px] font-semibold tracking-wider text-ink-600 dark:text-ink-500'
                   }
                 >
                   {formatShortDay(d)}

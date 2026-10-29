@@ -70,8 +70,8 @@ export const DateField: React.FC<DateFieldProps> = ({ mode, value, onChange, lab
           className
         )}
       >
-        <Icon size={16} color="#A79D8C" />
-        <Text className={cn('text-sm', value ? 'text-ink-900 dark:text-ink-100' : 'text-ink-400 dark:text-ink-500')}>
+        <Icon size={16} color="#8A8680" />
+        <Text className={cn('text-sm', value ? 'text-ink-900 dark:text-ink-100' : 'text-ink-600 dark:text-ink-500')}>
           {formatDisplay(mode, value)}
         </Text>
       </Pressable>

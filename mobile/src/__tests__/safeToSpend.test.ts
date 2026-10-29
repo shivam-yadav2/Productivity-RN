@@ -51,7 +51,9 @@ describe('safe to spend', () => {
         type: 'EXPENSE',
         amountMinor: 50000,
         accountId: 'a1',
-        date: new Date().toISOString().split('T')[0],
+        // The same day as the `now` passed below — the real date here made this test
+        // pass only on 10 Sep 2026.
+        date: '2026-09-10',
         createdAt: '',
         updatedAt: '',
       } as any;

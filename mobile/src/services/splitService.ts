@@ -1,6 +1,7 @@
 import { Transaction, TransactionSplit, SplitShare, PersonBalance } from '../types';
 import { dbEngine } from '../database/db';
 import { transactionRepository } from '../database/repositories/transactionRepo';
+import { compareKeys } from '../utils/compare';
 
 /**
  * Splitting bills you paid on someone else's behalf, and tracking what comes back.
@@ -112,7 +113,7 @@ export function getPeopleWhoOwe(): PersonBalance[] {
 export function getBillsForPerson(personId: string): Transaction[] {
   return Object.values(dbEngine.getTables().transactions)
     .filter((t) => t.split?.shares.some((s) => s.personId === personId && !s.settled))
-    .sort((a, b) => b.date.localeCompare(a.date));
+    .sort((a, b) => compareKeys(b.date, a.date));
 }
 
 /** Total still owed to the user across everyone. */

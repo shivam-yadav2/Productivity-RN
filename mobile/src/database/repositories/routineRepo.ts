@@ -1,6 +1,7 @@
 import { dbEngine } from '../db';
 import { Routine, RoutineStep } from '../../types';
 import { getTodayDateString } from '../../utils/date';
+import { compareKeys } from '../../utils/compare';
 
 function stepId(): string {
   return `step_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
@@ -9,7 +10,7 @@ function stepId(): string {
 export const routineRepository = {
   getAll(): Routine[] {
     return Object.values(dbEngine.getTables().routines).sort((a, b) =>
-      a.time.localeCompare(b.time)
+      compareKeys(a.time, b.time)
     );
   },
 

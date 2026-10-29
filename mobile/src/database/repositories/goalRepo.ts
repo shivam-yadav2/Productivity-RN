@@ -1,5 +1,6 @@
 import { dbEngine } from '../db';
 import { SavingsGoal, GoalStep, GoalKind } from '../../types';
+import { compareKeys } from '../../utils/compare';
 
 export const goalRepository = {
   getAll(): SavingsGoal[] {
@@ -8,7 +9,7 @@ export const goalRepository = {
       const aDone = a.savedAmountMinor >= a.targetAmountMinor;
       const bDone = b.savedAmountMinor >= b.targetAmountMinor;
       if (aDone !== bDone) return aDone ? 1 : -1;
-      return b.createdAt.localeCompare(a.createdAt);
+      return compareKeys(b.createdAt, a.createdAt);
     });
   },
 

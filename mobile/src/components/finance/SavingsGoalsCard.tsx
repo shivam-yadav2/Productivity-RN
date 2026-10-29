@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, Pressable, useColorScheme } from 'react-native';
-import { useDatabase } from '../../context/DatabaseContext';
+import { useDatabaseTables } from '../../context/DatabaseContext';
+import type { TableName } from '../../database/db';
 import { goalRepository } from '../../database/repositories/goalRepo';
 import { formatCurrency } from '../../utils/currency';
 import { IconHelper } from '../ui/IconHelper';
@@ -9,13 +10,16 @@ import { Button, buttonTextColor } from '../ui/Button';
 import { PiggyBank, Sliders, Plus } from 'lucide-react-native';
 import { accent, ink } from '../../utils/theme';
 
+/** Every table this component reads, directly or through the services it calls. */
+const TABLES: TableName[] = ['savingsGoals', 'settings'];
+
 interface SavingsGoalsCardProps {
   onOpenGoalsManager: () => void;
 }
 
 /** Tier-2 dashboard surface — flat purple color-block, echoing the Home hero. */
 export const SavingsGoalsCard: React.FC<SavingsGoalsCardProps> = ({ onOpenGoalsManager }) => {
-  const { db } = useDatabase();
+  const db = useDatabaseTables(TABLES);
   const goals = goalRepository.getAll();
   const topGoals = goals.slice(0, 2);
   const isDark = useColorScheme() === 'dark';

@@ -1,12 +1,16 @@
 import React, { useMemo } from 'react';
 import { View, Text, Pressable, useColorScheme } from 'react-native';
 import { budgetService } from '../../services/budgetService';
-import { useDatabase } from '../../context/DatabaseContext';
+import { useDatabaseTables } from '../../context/DatabaseContext';
+import type { TableName } from '../../database/db';
 import { formatCurrency } from '../../utils/currency';
 import { IconHelper } from '../ui/IconHelper';
 import { AnimatedBar } from '../ui/AnimatedBar';
 import { PiggyBank, Sliders } from 'lucide-react-native';
 import { accent, ink } from '../../utils/theme';
+
+/** Every table this component reads, directly or through the services it calls. */
+const TABLES: TableName[] = ['budgets', 'categories', 'transactions', 'settings'];
 
 interface BudgetCardProps {
   onOpenBudgetManager: () => void;
@@ -15,7 +19,7 @@ interface BudgetCardProps {
 /** This card is a Tier-2 dashboard surface — flat orange color-block, not the neutral
  *  `ink` palette used by the rest of the app's dense/data screens. */
 export const BudgetCard: React.FC<BudgetCardProps> = ({ onOpenBudgetManager }) => {
-  const { db } = useDatabase();
+  const db = useDatabaseTables(TABLES);
   const isDark = useColorScheme() === 'dark';
   // Recomputes spend against every budget by scanning the ledger. Keyed on the tables it
   // reads so an unrelated write (a note, a task) no longer re-runs it.

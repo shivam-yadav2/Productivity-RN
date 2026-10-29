@@ -19,7 +19,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   // DatabaseProvider and `dbEngine.init()` is async, so at this point the database is
   // still empty and reading it here always returned 'light'. The stored theme is adopted
   // in the hydration effect below, once the data has actually loaded.
-  const [theme, setThemeState] = useState<AppTheme>('light');
+  const [theme, setThemeState] = useState<AppTheme>('system');
   const hasHydrated = useRef(false);
 
   const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>('light');

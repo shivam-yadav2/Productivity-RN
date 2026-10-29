@@ -1,41 +1,20 @@
 import { Account, Category, AppSettings } from '../types';
 
+/**
+ * A single empty cash account, so money can be recorded straight away without a bank
+ * account being set up first. Deliberately no example banks or balances: a fresh install
+ * holds only what the user enters.
+ */
 export const DEFAULT_ACCOUNTS: Account[] = [
   {
-    id: 'acc_sbi_default',
-    name: 'SBI Bank',
-    type: 'BANK',
-    openingBalanceMinor: 4500000, // ₹45,000.00
-    currentBalanceMinor: 4500000,
-    currency: 'INR',
-    icon: 'Building2',
-    color: '#2563eb', // blue
-    isActive: true,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  },
-  {
     id: 'acc_cash_default',
-    name: 'Cash Wallet',
+    name: 'Cash',
     type: 'CASH',
-    openingBalanceMinor: 320000, // ₹3,200.00
-    currentBalanceMinor: 320000,
+    openingBalanceMinor: 0,
+    currentBalanceMinor: 0,
     currency: 'INR',
     icon: 'Banknote',
     color: '#059669', // emerald
-    isActive: true,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  },
-  {
-    id: 'acc_hdfc_default',
-    name: 'HDFC Savings',
-    type: 'SAVINGS',
-    openingBalanceMinor: 2000000, // ₹20,000.00
-    currentBalanceMinor: 2000000,
-    currency: 'INR',
-    icon: 'Landmark',
-    color: '#4f46e5', // indigo
     isActive: true,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
@@ -302,11 +281,11 @@ export const DEFAULT_INCOME_CATEGORIES: Category[] = [
 
 export const DEFAULT_SETTINGS: AppSettings = {
   currency: 'INR',
-  theme: 'light',
+  theme: 'system',
   securityType: 'NONE',
   pinHash: undefined,
   autoLockMinutes: 5,
-  defaultAccountId: 'acc_sbi_default',
+  defaultAccountId: 'acc_cash_default',
   soundEnabled: true,
   hapticEnabled: true,
   hasCompletedOnboarding: false,

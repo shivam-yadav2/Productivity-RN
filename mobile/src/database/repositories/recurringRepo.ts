@@ -1,12 +1,13 @@
 import { dbEngine } from '../db';
 import { RecurringTransaction, TransactionType, RecurringFrequency } from '../../types';
+import { compareKeys } from '../../utils/compare';
 
 export const recurringRepository = {
   getAll(activeOnly = true): RecurringTransaction[] {
     const db = dbEngine.getTables();
     return Object.values(db.recurringTransactions)
       .filter((r) => !activeOnly || r.isActive)
-      .sort((a, b) => a.nextDueDate.localeCompare(b.nextDueDate));
+      .sort((a, b) => compareKeys(a.nextDueDate, b.nextDueDate));
   },
 
   getById(id: string): RecurringTransaction | undefined {

@@ -2,7 +2,8 @@ import React, { useMemo, useState } from 'react';
 import { View, Text, Pressable, TextInput, Alert } from 'react-native';
 import { Users, Plus, Check, X } from 'lucide-react-native';
 import { Transaction } from '../../types';
-import { useDatabase } from '../../context/DatabaseContext';
+import { useDatabaseTables } from '../../context/DatabaseContext';
+import type { TableName } from '../../database/db';
 import {
   splitEvenly,
   saveSplit,
@@ -16,13 +17,16 @@ import { audioService } from '../../services/audioService';
 import { ink, accent } from '../../utils/theme';
 import { cn } from '../../utils/cn';
 
+/** Every table this component reads, directly or through the services it calls. */
+const TABLES: TableName[] = ['transactions', 'settings'];
+
 interface TransactionSplitSectionProps {
   transaction: Transaction;
 }
 
 /** Split a bill you paid, and track who has repaid you. */
 export const TransactionSplitSection: React.FC<TransactionSplitSectionProps> = ({ transaction }) => {
-  const { db } = useDatabase();
+  const db = useDatabaseTables(TABLES);
   const [isAdding, setIsAdding] = useState(false);
   const [names, setNames] = useState('');
 
@@ -75,7 +79,7 @@ export const TransactionSplitSection: React.FC<TransactionSplitSectionProps> = (
       <View className="flex-row items-center justify-between">
         <View className="flex-row items-center gap-1.5">
           <Users size={14} color={ink[500]} />
-          <Text className="text-[10px] font-bold uppercase tracking-wider text-ink-500">
+          <Text className="text-[11px] font-bold uppercase tracking-wider text-ink-600 dark:text-ink-500">
             Split
           </Text>
         </View>
@@ -85,7 +89,7 @@ export const TransactionSplitSection: React.FC<TransactionSplitSectionProps> = (
             onPress={handleRemoveSplit}
             className="px-2 py-1 rounded-lg active:bg-ink-100 dark:active:bg-ink-800"
           >
-            <Text className="text-xs font-semibold text-ink-500">Remove</Text>
+            <Text className="text-xs font-semibold text-ink-600 dark:text-ink-500">Remove</Text>
           </Pressable>
         ) : (
           <Pressable
@@ -93,7 +97,7 @@ export const TransactionSplitSection: React.FC<TransactionSplitSectionProps> = (
             className="flex-row items-center gap-1 px-2 py-1 rounded-lg active:bg-ink-100 dark:active:bg-ink-800"
           >
             <Plus size={13} color={ink[500]} />
-            <Text className="text-xs font-semibold text-ink-500">Split this</Text>
+            <Text className="text-xs font-semibold text-ink-600 dark:text-ink-500">Split this</Text>
           </Pressable>
         )}
       </View>
@@ -104,11 +108,11 @@ export const TransactionSplitSection: React.FC<TransactionSplitSectionProps> = (
             value={names}
             onChangeText={setNames}
             placeholder="Names, comma separated — e.g. Asha, Ben"
-            placeholderTextColor={ink[400]}
+            placeholderTextColor={ink[500]}
             autoFocus
             className="px-3 py-2 rounded-xl text-sm bg-ink-50 dark:bg-ink-800/60 border border-ink-200 dark:border-ink-700 text-ink-900 dark:text-ink-100"
           />
-          <Text className="text-[10px] text-ink-400">
+          <Text className="text-[11px] text-ink-600 dark:text-ink-400">
             Divided evenly including you. Any rounding remainder stays on your share.
           </Text>
           <Pressable
@@ -121,7 +125,7 @@ export const TransactionSplitSection: React.FC<TransactionSplitSectionProps> = (
       )}
 
       {!split && !isAdding && (
-        <Text className="text-[11px] text-ink-400">
+        <Text className="text-[11px] text-ink-600 dark:text-ink-400">
           Paid for other people? Split it and track what comes back.
         </Text>
       )}
@@ -129,7 +133,7 @@ export const TransactionSplitSection: React.FC<TransactionSplitSectionProps> = (
       {split && (
         <View className="flex-col gap-1.5">
           <View className="flex-row items-center justify-between px-1">
-            <Text className="text-[11px] text-ink-500">
+            <Text className="text-[11px] text-ink-600 dark:text-ink-500">
               Your share {formatCurrency(split.yourShareMinor, currency, { showDecimals: false })}
             </Text>
             {allSettled ? (
@@ -168,7 +172,7 @@ export const TransactionSplitSection: React.FC<TransactionSplitSectionProps> = (
                 className={cn(
                   'flex-1 text-xs font-semibold',
                   share.settled
-                    ? 'text-ink-400 line-through'
+                    ? 'text-ink-600 dark:text-ink-400 line-through'
                     : 'text-ink-900 dark:text-ink-100'
                 )}
               >
@@ -178,7 +182,7 @@ export const TransactionSplitSection: React.FC<TransactionSplitSectionProps> = (
               <Text
                 className={cn(
                   'text-xs font-bold',
-                  share.settled ? 'text-ink-400' : 'text-ink-900 dark:text-ink-100'
+                  share.settled ? 'text-ink-600 dark:text-ink-400' : 'text-ink-900 dark:text-ink-100'
                 )}
               >
                 {formatCurrency(share.shareMinor, currency, { showDecimals: false })}

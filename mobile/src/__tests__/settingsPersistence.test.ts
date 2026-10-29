@@ -11,12 +11,13 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
  *  - the value on disk was never read back into the app, which is asserted by reloading
  *    a fresh engine view of storage below.
  */
-const DB_STORAGE_KEY = 'ppf_local_database_v1';
+// Each table has its own storage key (see database/storage.ts).
+const SETTINGS_KEY = 'ppf_db2:table:settings';
 
 async function readStoredSettings(): Promise<any> {
-  const raw = await AsyncStorage.getItem(DB_STORAGE_KEY);
+  const raw = await AsyncStorage.getItem(SETTINGS_KEY);
   if (!raw) return null;
-  return JSON.parse(raw).settings;
+  return JSON.parse(raw);
 }
 
 describe('settings durability', () => {

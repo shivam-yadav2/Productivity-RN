@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { View, Text, Switch, Alert, Pressable } from 'react-native';
 import { LockableModule } from '../../types';
-import { useDatabase } from '../../context/DatabaseContext';
+import { useDatabaseTables } from '../../context/DatabaseContext';
+import type { TableName } from '../../database/db';
 import { useTheme } from '../../context/ThemeContext';
 import { useSecurity } from '../../context/SecurityContext';
 import { settingsRepository } from '../../database/repositories/settingsRepo';
@@ -12,6 +13,7 @@ import { Button, buttonTextColor } from '../ui/Button';
 import { Input } from '../ui/Input';
 import { Select } from '../ui/Select';
 import { Spinner } from '../ui/Spinner';
+import { SegmentedControl } from '../ui/SegmentedControl';
 import {
   Moon,
   Sun,
@@ -30,14 +32,17 @@ import { audioService } from '../../services/audioService';
 import { cn } from '../../utils/cn';
 import { ink } from '../../utils/theme';
 
+/** Every table this component reads, directly or through the services it calls. */
+const TABLES: TableName[] = ['accounts', 'settings'];
+
 interface SettingsViewProps {
   onOpenAccountsManager: () => void;
   onOpenCategoriesManager: () => void;
 }
 
 const LOCKABLE_MODULES: { value: LockableModule; label: string }[] = [
-  { value: 'MONEY', label: 'Finance' },
-  { value: 'PRODUCTIVITY', label: 'Productivity' },
+  { value: 'MONEY', label: 'Money' },
+  { value: 'PRODUCTIVITY', label: 'Planner' },
   { value: 'DOCUMENTS', label: 'Documents' },
 ];
 
@@ -64,8 +69,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onOpenAccountsManager,
   onOpenCategoriesManager,
 }) => {
-  const { db } = useDatabase();
-  const { theme, toggleTheme } = useTheme();
+  const db = useDatabaseTables(TABLES);
+  const { theme, setTheme } = useTheme();
   const { hasPin, setPin, removePin, isBiometricsAvailable } = useSecurity();
 
   const [newPinInput, setNewPinInput] = useState('');
@@ -146,20 +151,28 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     <View className="flex-col gap-5 pb-8">
       {/* Visual & Audio Preferences */}
       <Card>
-        <Text className="text-xs font-bold uppercase tracking-wider text-ink-500 mb-3">
+        <Text className="text-xs font-bold uppercase tracking-wider text-ink-600 dark:text-ink-500 mb-3">
           Appearance & Feedback
         </Text>
 
-        <View className="flex-row items-center justify-between py-1.5 border-b border-ink-100 dark:border-ink-800">
+        {/* System first and by default: the HIG's advice is to follow the phone's own
+            appearance setting, so people are not managing light/dark in two places. */}
+        <View className="py-1.5 pb-3 border-b border-ink-100 dark:border-ink-800 gap-2">
           <View className="flex-row items-center gap-2">
             {theme === 'dark' ? <Moon size={16} color="#818cf8" /> : <Sun size={16} color="#f59e0b" />}
-            <Text className="text-xs font-semibold text-ink-800 dark:text-ink-200">Theme</Text>
+            <Text className="text-xs font-semibold text-ink-800 dark:text-ink-200">Appearance</Text>
           </View>
-          <Button variant="secondary" size="sm" onPress={toggleTheme}>
-            <Text className={cn('text-xs font-semibold', buttonTextColor.secondary)}>
-              {theme === 'dark' ? 'Dark Mode' : 'Light Mode'}
-            </Text>
-          </Button>
+          <SegmentedControl
+            size="sm"
+            segments={[
+              { key: 'system', label: 'System' },
+              { key: 'light', label: 'Light' },
+              { key: 'dark', label: 'Dark' },
+            ]}
+            value={theme}
+            onChange={setTheme}
+            accessibilityLabel="Appearance"
+          />
         </View>
 
         <View className="flex-row items-center justify-between py-1.5 border-b border-ink-100 dark:border-ink-800">
@@ -168,6 +181,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <Text className="text-xs font-semibold text-ink-800 dark:text-ink-200">Sound Effects</Text>
           </View>
           <Switch
+            accessibilityLabel="Sound effects"
             value={db.settings.soundEnabled}
             onValueChange={(v) => handleUpdateSetting('soundEnabled', v)}
           />
@@ -179,6 +193,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <Text className="text-xs font-semibold text-ink-800 dark:text-ink-200">Haptic Feedback</Text>
           </View>
           <Switch
+            accessibilityLabel="Haptic feedback"
             value={db.settings.hapticEnabled !== false}
             onValueChange={(v) => handleUpdateSetting('hapticEnabled', v)}
           />
@@ -187,7 +202,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       {/* Currency & Financial Configuration */}
       <Card>
-        <Text className="text-xs font-bold uppercase tracking-wider text-ink-500 mb-3">
+        <Text className="text-xs font-bold uppercase tracking-wider text-ink-600 dark:text-ink-500 mb-3">
           Finance Configuration
         </Text>
 
@@ -225,7 +240,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       {/* Security & App Lock */}
       <Card>
-        <Text className="text-xs font-bold uppercase tracking-wider text-ink-500 mb-3">
+        <Text className="text-xs font-bold uppercase tracking-wider text-ink-600 dark:text-ink-500 mb-3">
           Security & Privacy
         </Text>
 
@@ -234,7 +249,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <Lock size={16} color={ink[500]} />
             <View>
               <Text className="text-xs font-semibold text-ink-800 dark:text-ink-200">App PIN Lock</Text>
-              <Text className="text-[10px] text-ink-400">
+              <Text className="text-[11px] text-ink-600 dark:text-ink-400">
                 {hasPin ? 'PIN protection active' : 'No PIN configured'}
               </Text>
             </View>
@@ -282,7 +297,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 );
               })}
             </View>
-            <Text className="text-[10px] text-ink-400 mt-1.5">
+            <Text className="text-[11px] text-ink-600 dark:text-ink-400 mt-1.5">
               Asks for your PIN when opening that tab. Re-locks when you close the app.
             </Text>
           </View>
@@ -296,7 +311,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               onChange={(v) => handleUpdateSetting('autoLockMinutes', Number(v))}
               options={AUTO_LOCK_OPTIONS}
             />
-            <Text className="text-[10px] text-ink-400 mt-1.5">
+            <Text className="text-[11px] text-ink-600 dark:text-ink-400 mt-1.5">
               Locks when you return to the app after being away this long.
             </Text>
           </View>
@@ -337,12 +352,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <Fingerprint size={16} color={ink[500]} />
             <View>
               <Text className="text-xs font-semibold text-ink-800 dark:text-ink-200">Biometric Unlock</Text>
-              <Text className="text-[10px] text-ink-400">
+              <Text className="text-[11px] text-ink-600 dark:text-ink-400">
                 {isBiometricsAvailable ? 'Fingerprint / Face ID available' : 'No biometric hardware enrolled'}
               </Text>
             </View>
           </View>
           <Switch
+            accessibilityLabel="Biometric unlock"
             value={Boolean(db.settings.biometricsEnabled)}
             onValueChange={(v) => handleUpdateSetting('biometricsEnabled', v)}
             disabled={!isBiometricsAvailable}
@@ -352,7 +368,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       {/* Backup, Export & Restore */}
       <Card>
-        <Text className="text-xs font-bold uppercase tracking-wider text-ink-500 mb-3">
+        <Text className="text-xs font-bold uppercase tracking-wider text-ink-600 dark:text-ink-500 mb-3">
           Data Ownership & Backup
         </Text>
 
@@ -387,7 +403,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <View className="pt-3 mt-3 border-t border-ink-100 dark:border-ink-800 flex-row items-center justify-between">
           <View className="flex-col flex-1 pr-2">
             <Text className="text-xs font-semibold text-ink-800 dark:text-ink-200">Restore Database</Text>
-            <Text className="text-[10px] text-ink-400">Import a previously exported JSON backup</Text>
+            <Text className="text-[11px] text-ink-600 dark:text-ink-400">Import a previously exported JSON backup</Text>
           </View>
 
           <Button variant="secondary" size="sm" onPress={handleImport}>
@@ -401,7 +417,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <Text className="text-xs font-semibold text-ink-800 dark:text-ink-200">
               Import from Money Manager
             </Text>
-            <Text className="text-[10px] text-ink-400">
+            <Text className="text-[11px] text-ink-600 dark:text-ink-400">
               Its Excel/CSV export. Missing accounts and categories are created automatically, and
               re-importing the same file will not duplicate rows.
             </Text>
@@ -455,7 +471,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <Text className="text-xs font-semibold text-ink-800 dark:text-ink-200">
                 Factory Reset Database
               </Text>
-              <Text className="text-[10px] text-ink-500">Erase all records and start from a clean slate</Text>
+              <Text className="text-[11px] text-ink-600 dark:text-ink-500">Erase all records and start from a clean slate</Text>
             </View>
             <Button size="sm" variant="danger" onPress={() => setShowResetConfirm(true)}>
               <Trash2 size={14} color="#ffffff" />

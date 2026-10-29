@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { View, Text } from 'react-native';
 import { Transaction } from '../../types';
-import { useDatabase } from '../../context/DatabaseContext';
+import { useDatabaseTables } from '../../context/DatabaseContext';
+import type { TableName } from '../../database/db';
 import { financeService } from '../../services/financeService';
 import { formatCurrency } from '../../utils/currency';
 import { formatFullDate } from '../../utils/date';
@@ -12,6 +13,9 @@ import { Button, buttonTextColor } from '../ui/Button';
 import { IconHelper } from '../ui/IconHelper';
 import { Trash2, Copy, Edit3, ArrowLeftRight, AlertTriangle } from 'lucide-react-native';
 import { audioService } from '../../services/audioService';
+
+/** Every table this component reads, directly or through the services it calls. */
+const TABLES: TableName[] = ['transactions', 'accounts', 'categories', 'settings'];
 
 interface TransactionDetailModalProps {
   transaction: Transaction | null;
@@ -28,7 +32,7 @@ export const TransactionDetailModal: React.FC<TransactionDetailModalProps> = ({
   onEdit,
   onDuplicate,
 }) => {
-  const { db } = useDatabase();
+  const db = useDatabaseTables(TABLES);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleteError, setDeleteError] = useState('');
 
@@ -93,7 +97,7 @@ export const TransactionDetailModal: React.FC<TransactionDetailModalProps> = ({
             {formatCurrency(transaction.amountMinor, currency, { showDecimals: true })}
           </Text>
 
-          <Text className="text-xs font-semibold text-ink-500 dark:text-ink-400 uppercase tracking-wider mt-1">
+          <Text className="text-xs font-semibold text-ink-600 dark:text-ink-400 uppercase tracking-wider mt-1">
             {transaction.type}
           </Text>
         </View>
@@ -102,7 +106,7 @@ export const TransactionDetailModal: React.FC<TransactionDetailModalProps> = ({
         <View className="flex-col gap-2.5">
           {!isTransfer && (
             <View className="flex-row items-center justify-between py-1.5 border-b border-ink-100 dark:border-ink-800/70">
-              <Text className="text-ink-500 dark:text-ink-400 text-xs font-medium">Category</Text>
+              <Text className="text-ink-600 dark:text-ink-400 text-xs font-medium">Category</Text>
               <View className="flex-row items-center gap-1.5">
                 <IconHelper name={category?.icon || 'Tag'} size={16} color="#8A8680" />
                 <Text className="font-medium text-ink-900 dark:text-ink-100">
@@ -113,7 +117,7 @@ export const TransactionDetailModal: React.FC<TransactionDetailModalProps> = ({
           )}
 
           <View className="flex-row items-center justify-between py-1.5 border-b border-ink-100 dark:border-ink-800/70">
-            <Text className="text-ink-500 dark:text-ink-400 text-xs font-medium">
+            <Text className="text-ink-600 dark:text-ink-400 text-xs font-medium">
               {isTransfer ? 'From Account' : 'Account'}
             </Text>
             <Text className="font-medium text-ink-900 dark:text-ink-100">
@@ -123,7 +127,7 @@ export const TransactionDetailModal: React.FC<TransactionDetailModalProps> = ({
 
           {isTransfer && (
             <View className="flex-row items-center justify-between py-1.5 border-b border-ink-100 dark:border-ink-800/70">
-              <Text className="text-ink-500 dark:text-ink-400 text-xs font-medium">To Account</Text>
+              <Text className="text-ink-600 dark:text-ink-400 text-xs font-medium">To Account</Text>
               <Text className="font-medium text-ink-900 dark:text-ink-100">
                 {destAccount?.name || 'Unknown Account'}
               </Text>
@@ -131,7 +135,7 @@ export const TransactionDetailModal: React.FC<TransactionDetailModalProps> = ({
           )}
 
           <View className="flex-row items-center justify-between py-1.5 border-b border-ink-100 dark:border-ink-800/70">
-            <Text className="text-ink-500 dark:text-ink-400 text-xs font-medium">Date & Time</Text>
+            <Text className="text-ink-600 dark:text-ink-400 text-xs font-medium">Date & Time</Text>
             <Text className="font-medium text-ink-800 dark:text-ink-200 text-xs">
               {formatFullDate(transaction.date, transaction.time)}
             </Text>
@@ -139,7 +143,7 @@ export const TransactionDetailModal: React.FC<TransactionDetailModalProps> = ({
 
           {transaction.note && (
             <View className="flex-col gap-1 py-1.5 border-b border-ink-100 dark:border-ink-800/70">
-              <Text className="text-ink-500 dark:text-ink-400 text-xs font-medium">Note</Text>
+              <Text className="text-ink-600 dark:text-ink-400 text-xs font-medium">Note</Text>
               <Text className="text-xs text-ink-800 dark:text-ink-200 bg-ink-50 dark:bg-ink-800/50 p-2.5 rounded-xl">
                 {transaction.note}
               </Text>
@@ -148,7 +152,7 @@ export const TransactionDetailModal: React.FC<TransactionDetailModalProps> = ({
 
           {transaction.tags && transaction.tags.length > 0 && (
             <View className="flex-row items-center justify-between py-1.5">
-              <Text className="text-ink-500 dark:text-ink-400 text-xs font-medium">Tags</Text>
+              <Text className="text-ink-600 dark:text-ink-400 text-xs font-medium">Tags</Text>
               <View className="flex-row items-center gap-1.5 flex-wrap">
                 {transaction.tags.map((t) => (
                   <View key={t} className="px-2 py-0.5 bg-ink-100 dark:bg-ink-800 rounded-md">

@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { View, Text, TextInput, Pressable, useColorScheme } from 'react-native';
 import { CornerDownLeft, Sparkles } from 'lucide-react-native';
-import { useDatabase } from '../../context/DatabaseContext';
+import { useDatabaseTables } from '../../context/DatabaseContext';
+import type { TableName } from '../../database/db';
 import { quickParse, describeParse, QuickParseResult } from '../../services/quickParse';
 import { transactionRepository } from '../../database/repositories/transactionRepo';
 import { taskRepository } from '../../database/repositories/taskRepo';
@@ -10,6 +11,9 @@ import { audioService } from '../../services/audioService';
 import { SUPPORTED_CURRENCIES } from '../../utils/currency';
 import { ink, accent } from '../../utils/theme';
 import { cn } from '../../utils/cn';
+
+/** Every table this component reads, directly or through the services it calls. */
+const TABLES: TableName[] = ['accounts', 'categories', 'settings'];
 
 interface QuickCaptureBarProps {
   /** Shown under the field when idle, to teach the syntax without a help screen. */
@@ -29,7 +33,7 @@ interface QuickCaptureBarProps {
 export const QuickCaptureBar: React.FC<QuickCaptureBarProps> = ({
   placeholder = 'coffee 120 · call bank fri 6pm · n: idea',
 }) => {
-  const { db } = useDatabase();
+  const db = useDatabaseTables(TABLES);
   const isDark = useColorScheme() === 'dark';
   const [text, setText] = useState('');
   const [lastSaved, setLastSaved] = useState<string | null>(null);
@@ -121,7 +125,7 @@ export const QuickCaptureBar: React.FC<QuickCaptureBarProps> = ({
           returnKeyType="done"
           blurOnSubmit={false}
           placeholder={placeholder}
-          placeholderTextColor={ink[400]}
+          placeholderTextColor={ink[500]}
           className="flex-1 text-sm text-ink-900 dark:text-ink-100"
         />
         {parsed && (
@@ -144,18 +148,18 @@ export const QuickCaptureBar: React.FC<QuickCaptureBarProps> = ({
             style={{ backgroundColor: isDark ? tint.deep : tint.bg }}
           >
             <Text
-              className="text-[10px] font-bold"
+              className="text-[11px] font-bold"
               style={{ color: isDark ? '#FFFFFF' : tint.deep }}
             >
               {describeParse(parsed, currencySymbol)}
             </Text>
           </View>
-          <Text className="text-[10px] text-ink-400 flex-1" numberOfLines={1}>
+          <Text className="text-[11px] text-ink-600 dark:text-ink-400 flex-1" numberOfLines={1}>
             {parsed.title}
           </Text>
         </View>
       ) : lastSaved ? (
-        <Text className="text-[10px] text-ink-400 px-1">Saved · {lastSaved}</Text>
+        <Text className="text-[11px] text-ink-600 dark:text-ink-400 px-1">Saved · {lastSaved}</Text>
       ) : null}
     </View>
   );

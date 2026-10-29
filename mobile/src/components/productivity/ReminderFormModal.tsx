@@ -246,8 +246,8 @@ export const ReminderFormModal: React.FC<ReminderFormModalProps> = ({
                 </Text>
                 <Text
                   className={cn(
-                    'text-[10px]',
-                    style === 'ALARM' ? 'text-white/70 dark:text-ink-900/70' : 'text-ink-500'
+                    'text-[11px]',
+                    style === 'ALARM' ? 'text-white/70 dark:text-ink-900/70' : 'text-ink-600 dark:text-ink-500'
                   )}
                 >
                   Rings loudly
@@ -278,8 +278,8 @@ export const ReminderFormModal: React.FC<ReminderFormModalProps> = ({
                 </Text>
                 <Text
                   className={cn(
-                    'text-[10px]',
-                    style === 'NOTIFICATION' ? 'text-white/70 dark:text-ink-900/70' : 'text-ink-500'
+                    'text-[11px]',
+                    style === 'NOTIFICATION' ? 'text-white/70 dark:text-ink-900/70' : 'text-ink-600 dark:text-ink-500'
                   )}
                 >
                   Quiet nudge

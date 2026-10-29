@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { Pressable } from 'react-native';
+import { Pressable, Text } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -20,13 +20,14 @@ interface TabBarButtonProps {
   onPress: () => void;
 }
 
-const SIZE = 46;
+const HEIGHT = 52;
 
 /**
- * A floating-pill nav item: the active tab gets a soft circle springing in behind its
- * icon instead of a label swap — no text, matching the reference nav. The pill itself
- * (see App.tsx) is always dark in either app theme, so the circle only ever needs to
- * contrast against that one background, not both.
+ * A floating-pill nav item: icon over a short label, with a soft highlight springing in
+ * behind the active one. The label is there because the HIG asks for tab labels — an
+ * icon alone left people guessing what "Documents" or the checkbox tab held. The pill
+ * itself (see App.tsx) is always dark in either app theme, so the highlight only ever
+ * needs to contrast against that one background.
  */
 export const TabBarButton: React.FC<TabBarButtonProps> = ({ label, icon: Icon, active, isDark, onPress }) => {
   const reduced = useReducedMotion();
@@ -42,13 +43,13 @@ export const TabBarButton: React.FC<TabBarButtonProps> = ({ label, icon: Icon, a
         : withTiming(0, timing.base);
   }, [active, reduced, progress]);
 
-  const circleStyle = useAnimatedStyle(() => ({
+  const highlightStyle = useAnimatedStyle(() => ({
     opacity: progress.value,
-    transform: [{ scale: 0.6 + progress.value * 0.4 }],
+    transform: [{ scale: 0.8 + progress.value * 0.2 }],
   }));
 
-  const activeIconColor = inkText(isDark);
-  const idleIconColor = '#8E8B96';
+  const activeColor = inkText(isDark);
+  const idleColor = '#A9A6B0';
 
   return (
     <Pressable
@@ -57,11 +58,10 @@ export const TabBarButton: React.FC<TabBarButtonProps> = ({ label, icon: Icon, a
       // that newly-shown screen's first mount costs, which is what made this feel delayed.
       onPressIn={() => {
         if (active) return;
-        audioService.playSoftClick();
         audioService.triggerHaptic('light');
       }}
       onPress={onPress}
-      style={{ width: SIZE, height: SIZE, alignItems: 'center', justifyContent: 'center' }}
+      style={{ flex: 1, height: HEIGHT, alignItems: 'center', justifyContent: 'center' }}
       accessibilityRole="tab"
       accessibilityLabel={label}
       accessibilityState={{ selected: active }}
@@ -71,15 +71,32 @@ export const TabBarButton: React.FC<TabBarButtonProps> = ({ label, icon: Icon, a
         style={[
           {
             position: 'absolute',
-            width: SIZE,
-            height: SIZE,
-            borderRadius: SIZE / 2,
+            top: 0,
+            bottom: 0,
+            left: 2,
+            right: 2,
+            borderRadius: 18,
             backgroundColor: isDark ? surface.dark : surface.light,
           },
-          circleStyle,
+          highlightStyle,
         ]}
       />
-      <Icon size={19} color={active ? activeIconColor : idleIconColor} />
+      <Icon size={19} color={active ? activeColor : idleColor} />
+      <Text
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.85}
+        // The bar has a fixed height; past this the label would push the icon out of it.
+        maxFontSizeMultiplier={1.2}
+        style={{
+          marginTop: 3,
+          fontSize: 11,
+          fontWeight: active ? '700' : '600',
+          color: active ? activeColor : idleColor,
+        }}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 };

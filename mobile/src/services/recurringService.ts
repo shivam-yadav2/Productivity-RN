@@ -3,6 +3,7 @@ import { dbEngine } from '../database/db';
 import { recurringRepository } from '../database/repositories/recurringRepo';
 import { transactionRepository } from '../database/repositories/transactionRepo';
 import { getTodayDateString } from '../utils/date';
+import { compareKeys } from '../utils/compare';
 
 /**
  * Turns recurring rules into real transactions.
@@ -141,5 +142,5 @@ export function getUpcomingRules(days = 7): RecurringTransaction[] {
   return recurringRepository
     .getAll(true)
     .filter((r) => r.isActive && r.nextDueDate <= horizonStr)
-    .sort((a, b) => a.nextDueDate.localeCompare(b.nextDueDate));
+    .sort((a, b) => compareKeys(a.nextDueDate, b.nextDueDate));
 }

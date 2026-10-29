@@ -1,11 +1,15 @@
 import React, { useMemo } from 'react';
 import { View, Text, Pressable, useColorScheme } from 'react-native';
 import { CalendarCheck, TrendingUp, TrendingDown, ChevronRight } from 'lucide-react-native';
-import { useDatabase } from '../../context/DatabaseContext';
+import { useDatabaseTables } from '../../context/DatabaseContext';
+import type { TableName } from '../../database/db';
 import { getWeeklyReview } from '../../services/insightsService';
 import { formatCurrency } from '../../utils/currency';
 import { formatDateDisplay } from '../../utils/date';
 import { ink, accent } from '../../utils/theme';
+
+/** Every table this component reads, directly or through the services it calls. */
+const TABLES: TableName[] = ['transactions', 'categories', 'tasks', 'habits', 'habitLogs', 'focusSessions', 'recurringTransactions', 'settings'];
 
 interface WeeklyReviewCardProps {
   onOpenMoney: () => void;
@@ -19,7 +23,7 @@ interface WeeklyReviewCardProps {
  * actually went.
  */
 export const WeeklyReviewCard: React.FC<WeeklyReviewCardProps> = ({ onOpenMoney }) => {
-  const { db } = useDatabase();
+  const db = useDatabaseTables(TABLES);
   const isDark = useColorScheme() === 'dark';
   const currency = db.settings.currency || 'INR';
 
@@ -43,7 +47,7 @@ export const WeeklyReviewCard: React.FC<WeeklyReviewCardProps> = ({ onOpenMoney 
 
   const Stat: React.FC<{ label: string; value: string }> = ({ label, value }) => (
     <View className="flex-1">
-      <Text className="text-[10px] font-semibold" style={{ color: mutedColor }}>
+      <Text className="text-[11px] font-semibold" style={{ color: mutedColor }}>
         {label}
       </Text>
       <Text className="font-jakarta text-sm mt-0.5" style={{ color: textColor }} numberOfLines={1}>
@@ -66,7 +70,7 @@ export const WeeklyReviewCard: React.FC<WeeklyReviewCardProps> = ({ onOpenMoney 
           </Text>
         </View>
         <View className="flex-row items-center gap-1">
-          <Text className="text-[10px]" style={{ color: mutedColor }}>
+          <Text className="text-[11px]" style={{ color: mutedColor }}>
             {formatDateDisplay(review.weekStart)} – {formatDateDisplay(review.weekEnd)}
           </Text>
           <ChevronRight size={12} color={mutedColor} />
