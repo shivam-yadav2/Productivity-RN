@@ -16,6 +16,8 @@ module.exports = {
     '^@react-native-async-storage/async-storage$': '<rootDir>/test-mocks/async-storage.js',
     '^expo-notifications$': '<rootDir>/test-mocks/expo-notifications.js',
     'modules/expo-alarm$': '<rootDir>/test-mocks/expo-alarm.js',
+    '^expo-crypto$': '<rootDir>/test-mocks/expo-crypto.js',
+    '^expo-secure-store$': '<rootDir>/test-mocks/expo-secure-store.js',
   },
   transform: {
     '^.+\.tsx?$': ['babel-jest', { presets: [['babel-preset-expo', { jsxImportSource: 'nativewind' }]] }],
