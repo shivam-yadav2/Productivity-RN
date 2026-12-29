@@ -1,4 +1,4 @@
-export type WidgetName = 'Balance' | 'HabitStreak' | 'Today' | 'QuickAdd';
+export type WidgetName = 'Balance' | 'HabitStreak' | 'Today' | 'QuickAdd' | 'SavingsChallenge';
 
 /** 'auto' follows the phone's own light/dark setting; the other two pin the widget. */
 export type WidgetThemeMode = 'auto' | 'light' | 'dark';

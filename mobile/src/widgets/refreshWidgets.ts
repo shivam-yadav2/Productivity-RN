@@ -1,7 +1,7 @@
 import { requestWidgetUpdate } from 'react-native-android-widget';
 import { renderConfiguredWidget } from './widgetTaskHandler';
 
-const DATA_DRIVEN_WIDGETS = ['Balance', 'HabitStreak', 'Today'];
+const DATA_DRIVEN_WIDGETS = ['Balance', 'HabitStreak', 'Today', 'SavingsChallenge'];
 
 /**
  * Called whenever the app's own database changes (see DatabaseContext.tsx) so pinned

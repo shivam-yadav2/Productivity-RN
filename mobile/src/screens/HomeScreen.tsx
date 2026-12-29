@@ -24,6 +24,7 @@ import { BalanceHeroCard } from '../components/home/BalanceHeroCard';
 import { TaskSummaryCard } from '../components/home/TaskSummaryCard';
 import { HabitSummaryCard } from '../components/home/HabitSummaryCard';
 import { QuickActionsCard } from '../components/home/QuickActionsCard';
+import { SavingsChallengeHomeTile } from '../components/home/SavingsChallengeHomeTile';
 import { TaskItem } from '../components/productivity/TaskItem';
 import { HabitCard } from '../components/productivity/HabitCard';
 import { habitRepository } from '../database/repositories/habitRepo';
@@ -47,6 +48,7 @@ interface HomeScreenProps {
   onStartFocus: (task: Task | null) => void;
   onEditHabit: (habit: Habit) => void;
   onOpenGuide: () => void;
+  onOpenSavingsChallenge: () => void;
 }
 
 const HomeScreenImpl: React.FC<HomeScreenProps> = ({
@@ -60,6 +62,7 @@ const HomeScreenImpl: React.FC<HomeScreenProps> = ({
   onStartFocus,
   onEditHabit,
   onOpenGuide,
+  onOpenSavingsChallenge,
 }) => {
   const db = useDatabaseTables(TABLES);
   const { resolvedTheme } = useTheme();
@@ -230,6 +233,10 @@ const HomeScreenImpl: React.FC<HomeScreenProps> = ({
           </View>
         </View>
       </View>
+
+      {/* Daily savings action — surfaced here because a once-a-day cut belongs where the
+          user lands, not three segments deep in Money. Hidden until a challenge exists. */}
+      <SavingsChallengeHomeTile onOpen={onOpenSavingsChallenge} />
 
       {/* Tasks Due Today */}
       <View className="gap-2.5">

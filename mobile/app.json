@@ -128,6 +128,20 @@
               "maxResizeHeight": "160dp",
               "resizeMode": "horizontal|vertical",
               "widgetFeatures": "reconfigurable"
+            },
+            {
+              "name": "SavingsChallenge",
+              "label": "Savings Challenge",
+              "description": "365-day challenge progress and today's number to cut.",
+              "minWidth": "180dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 3,
+              "maxResizeWidth": "440dp",
+              "maxResizeHeight": "400dp",
+              "resizeMode": "horizontal|vertical",
+              "widgetFeatures": "reconfigurable",
+              "updatePeriodMillis": 1800000
             }
           ]
         }

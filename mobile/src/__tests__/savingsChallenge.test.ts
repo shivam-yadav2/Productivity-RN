@@ -2,8 +2,18 @@ import {
   challengeStats,
   remainingNumbers,
   suggestNextNumber,
+  challengeStreak,
+  milestoneCrossed,
+  monthlySavedMinor,
 } from '../services/savingsChallengeService';
 import { SavingsChallenge } from '../types';
+
+/** ISO timestamp at local midday, `daysAgo` before `now` — so the local-date extraction
+ *  in the service matches regardless of the test runner's timezone. */
+function cutIso(now: Date, daysAgo: number): string {
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysAgo, 12, 0, 0);
+  return d.toISOString();
+}
 
 /**
  * The challenge's figures ("you've saved ₹X", "cut this today") are shown as fact, and
@@ -97,5 +107,61 @@ describe('suggestNextNumber', () => {
   it('amount reflects the unit', () => {
     const s = suggestNextNumber(make({ salaryDay: 1, unitMinor: 500 }), new Date(2026, 0, 2));
     expect(s?.amountMinor).toBe(365 * 500);
+  });
+});
+
+describe('milestoneCrossed', () => {
+  it('returns the milestone just reached', () => {
+    expect(milestoneCrossed(48, 52)).toBe(50);
+    expect(milestoneCrossed(0, 26)).toBe(25);
+    expect(milestoneCrossed(99, 100)).toBe(100);
+  });
+  it('returns the highest when several are crossed at once', () => {
+    expect(milestoneCrossed(10, 80)).toBe(75);
+  });
+  it('returns null when no threshold is crossed', () => {
+    expect(milestoneCrossed(51, 60)).toBeNull();
+    expect(milestoneCrossed(50, 50)).toBeNull();
+  });
+});
+
+describe('challengeStreak', () => {
+  const now = new Date(2026, 5, 15, 9, 0, 0); // arbitrary mid-month day
+
+  it('is 0 with no cuts', () => {
+    expect(challengeStreak(make(), now)).toBe(0);
+  });
+
+  it('counts consecutive days ending today', () => {
+    const cuts = { '1': cutIso(now, 0), '2': cutIso(now, 1), '3': cutIso(now, 2) };
+    expect(challengeStreak(make({ cuts }), now)).toBe(3);
+  });
+
+  it('stays alive from yesterday when today has no cut yet (grace)', () => {
+    const cuts = { '1': cutIso(now, 1), '2': cutIso(now, 2) };
+    expect(challengeStreak(make({ cuts }), now)).toBe(2);
+  });
+
+  it('breaks when both today and yesterday are empty', () => {
+    const cuts = { '1': cutIso(now, 2), '2': cutIso(now, 3) };
+    expect(challengeStreak(make({ cuts }), now)).toBe(0);
+  });
+
+  it('two cuts on the same day count as one streak day', () => {
+    const cuts = { '1': cutIso(now, 0), '2': cutIso(now, 0), '3': cutIso(now, 1) };
+    expect(challengeStreak(make({ cuts }), now)).toBe(2);
+  });
+});
+
+describe('monthlySavedMinor', () => {
+  const now = new Date(2026, 5, 15, 9, 0, 0); // June
+
+  it('sums only cuts made this calendar month', () => {
+    const cuts = {
+      '10': cutIso(now, 0), // this month
+      '20': cutIso(now, 5), // this month
+      '30': new Date(2026, 4, 20, 12).toISOString(), // May — excluded
+    };
+    expect(monthlySavedMinor(make({ cuts, unitMinor: 100 }), now)).toBe((10 + 20) * 100);
   });
 });

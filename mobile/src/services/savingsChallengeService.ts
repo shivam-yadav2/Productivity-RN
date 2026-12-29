@@ -113,6 +113,87 @@ export function suggestNextNumber(
   return { number, amountMinor: valueOfNumberMinor(challenge, number), phase, reason };
 }
 
+/** Milestone percentages that earn a celebration when first crossed. */
+export const MILESTONES = [25, 50, 75, 100] as const;
+
+/**
+ * The highest milestone newly reached when progress moves from `prevPercent` to
+ * `newPercent` — or null if none was crossed. Lets the UI fire one celebration per
+ * threshold instead of on every cut.
+ */
+export function milestoneCrossed(prevPercent: number, newPercent: number): number | null {
+  let hit: number | null = null;
+  for (const m of MILESTONES) {
+    if (prevPercent < m && newPercent >= m) hit = m;
+  }
+  return hit;
+}
+
+/** Local calendar date (YYYY-MM-DD) of an ISO timestamp, so streaks count by the user's
+ *  own days rather than UTC. */
+function localDateOf(iso: string): string {
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function dateKey(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+/**
+ * Consecutive days, ending today, on which at least one number was cut. A streak stays
+ * alive through today until the day is actually missed: if nothing is cut today yet but
+ * yesterday was, the streak still counts (from yesterday) rather than reading as broken —
+ * the same grace Duolingo-style streaks give. Returns 0 when today and yesterday are both
+ * empty.
+ */
+export function challengeStreak(challenge: SavingsChallenge, now: Date = new Date()): number {
+  const days = new Set<string>();
+  for (const iso of Object.values(challenge.cuts)) {
+    const k = localDateOf(iso);
+    if (k) days.add(k);
+  }
+  if (days.size === 0) return 0;
+
+  const today = new Date(now);
+  const todayKey = dateKey(today);
+  const yesterday = new Date(now);
+  yesterday.setDate(yesterday.getDate() - 1);
+
+  // Start from today if it has a cut, otherwise yesterday (grace); if neither, no streak.
+  let cursor: Date;
+  if (days.has(todayKey)) cursor = today;
+  else if (days.has(dateKey(yesterday))) cursor = yesterday;
+  else return 0;
+
+  let streak = 0;
+  while (days.has(dateKey(cursor))) {
+    streak += 1;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  return streak;
+}
+
+/** Money set aside this calendar month, in minor units — for a monthly recap line. */
+export function monthlySavedMinor(challenge: SavingsChallenge, now: Date = new Date()): number {
+  const monthPrefix = dateKey(now).slice(0, 7); // YYYY-MM
+  let sum = 0;
+  for (const [num, iso] of Object.entries(challenge.cuts)) {
+    if (localDateOf(iso).startsWith(monthPrefix)) {
+      const n = Number(num);
+      if (n >= 1 && n <= challenge.totalNumbers) sum += n;
+    }
+  }
+  return sum * challenge.unitMinor;
+}
+
 /**
  * Flush just after payday (salary day through +5 days), tight in the last 5 days of the
  * month, steady otherwise. With no salary day set it leans on month position alone:

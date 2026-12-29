@@ -30,6 +30,15 @@ export interface SavingsChallenge {
    * belongs to, exactly like a transaction's split.
    */
   cuts: Record<string, string>;
+  /**
+   * Optional daily reminder time, "HH:MM" (24h local). When set, a repeating local
+   * notification nudges "cut today's number". Like habit reminders, it fires at the time
+   * regardless of whether today's number is already cut — a local trigger can't run app
+   * logic to check first.
+   */
+  reminderTime?: string;
+  /** The scheduled notification's id, so it can be cancelled/rescheduled on change. */
+  reminderNotificationId?: string;
   createdAt: string;
   updatedAt: string;
   /** Set when retired, so finished/abandoned challenges drop out of the active view. */

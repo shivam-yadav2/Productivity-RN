@@ -4,6 +4,8 @@ import { dbEngine } from '../database/db';
 import { habitRepository } from '../database/repositories/habitRepo';
 import { taskRepository } from '../database/repositories/taskRepo';
 import { widgetConfigRepository } from '../database/repositories/widgetConfigRepo';
+import { savingsChallengeRepository } from '../database/repositories/savingsChallengeRepo';
+import { challengeStats, suggestNextNumber } from '../services/savingsChallengeService';
 import { formatCurrency } from '../utils/currency';
 import { getTodayDateString, getPastDaysList } from '../utils/date';
 import { WidgetConfig, WidgetName } from '../types';
@@ -12,6 +14,7 @@ import { BalanceWidget } from './BalanceWidget';
 import { HabitStreakWidget, HabitStreakRow } from './HabitStreakWidget';
 import { TodayWidget } from './TodayWidget';
 import { QuickAddWidget } from './QuickAddWidget';
+import { SavingsChallengeWidget } from './SavingsChallengeWidget';
 
 const MAX_HABIT_ROWS = 5;
 
@@ -113,6 +116,56 @@ async function todayRenderer(info: WidgetInfo, config: WidgetConfig): Promise<Va
     });
 }
 
+async function savingsChallengeRenderer(info: WidgetInfo, config: WidgetConfig): Promise<VariantRenderer> {
+  await dbEngine.init();
+  const challenge = savingsChallengeRepository.getActive();
+  const currency = dbEngine.getTables().settings.currency || 'INR';
+
+  // Default this widget to blue (matching the in-app card) when no accent is pinned.
+  const accentName = config.accent === 'neutral' ? 'blue' : config.accent;
+
+  if (!challenge) {
+    return (variant) =>
+      React.createElement(SavingsChallengeWidget, {
+        hasChallenge: false,
+        name: 'Savings Challenge',
+        savedText: '',
+        totalText: '',
+        remainingText: '',
+        percent: 0,
+        cutCount: 0,
+        totalCount: 0,
+        done: false,
+        pickNumber: null,
+        pickAmountText: '',
+        palette: widgetPalette(variant, accentName),
+        width: info.width,
+        height: info.height,
+      });
+  }
+
+  const stats = challengeStats(challenge);
+  const suggestion = suggestNextNumber(challenge);
+
+  return (variant) =>
+    React.createElement(SavingsChallengeWidget, {
+      hasChallenge: true,
+      name: challenge.name,
+      savedText: formatCurrency(stats.savedMinor, currency, { compact: info.width < 200 }),
+      totalText: formatCurrency(stats.grandTotalMinor, currency, { compact: true }),
+      remainingText: formatCurrency(stats.remainingMinor, currency, { compact: true }),
+      percent: stats.percent,
+      cutCount: stats.cutCount,
+      totalCount: stats.totalCount,
+      done: stats.remainingCount === 0,
+      pickNumber: suggestion?.number ?? null,
+      pickAmountText: suggestion ? formatCurrency(suggestion.amountMinor, currency, { compact: info.width < 240 }) : '',
+      palette: widgetPalette(variant, accentName),
+      width: info.width,
+      height: info.height,
+    });
+}
+
 function quickAddRenderer(info: WidgetInfo, config: WidgetConfig): VariantRenderer {
   return (variant) =>
     React.createElement(QuickAddWidget, {
@@ -138,6 +191,8 @@ export async function renderConfiguredWidget(info: WidgetInfo, overrideConfig?: 
       return represent(config, await todayRenderer(info, config));
     case 'QuickAdd':
       return represent(config, quickAddRenderer(info, config));
+    case 'SavingsChallenge':
+      return represent(config, await savingsChallengeRenderer(info, config));
     default:
       return null;
   }

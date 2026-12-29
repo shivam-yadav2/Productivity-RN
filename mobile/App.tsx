@@ -148,6 +148,10 @@ function MainApp() {
       case 'money':
         setActiveTab('MONEY');
         break;
+      case 'savings':
+        setActiveTab('MONEY');
+        setIsSavingsChallengeModalOpen(true);
+        break;
       case 'habits':
         setActiveTab('PRODUCTIVITY');
         break;
@@ -407,6 +411,7 @@ function MainApp() {
             onStartFocus={actions.startFocus}
             onEditHabit={actions.editHabit}
             onOpenGuide={actions.openGuide}
+            onOpenSavingsChallenge={actions.openSavingsChallenge}
           />
           </RenderCounter>
           </ScreenBoot>
