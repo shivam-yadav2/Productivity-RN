@@ -45,6 +45,7 @@ import { CategoryManagerModal } from './src/components/finance/CategoryManagerMo
 import { BudgetManagerModal } from './src/components/finance/BudgetManagerModal';
 import { RecurringManagerModal } from './src/components/finance/RecurringManagerModal';
 import { GoalsManagerModal } from './src/components/finance/GoalsManagerModal';
+import { SavingsChallengeManagerModal } from './src/components/finance/SavingsChallengeManagerModal';
 import { DebtsManagerModal } from './src/components/finance/DebtsManagerModal';
 import { TaskDetailModal } from './src/components/productivity/TaskDetailModal';
 import { HabitFormModal } from './src/components/productivity/HabitFormModal';
@@ -111,6 +112,7 @@ function MainApp() {
   const [isBudgetModalOpen, setIsBudgetModalOpen] = useState(false);
   const [isRecurringModalOpen, setIsRecurringModalOpen] = useState(false);
   const [isGoalsModalOpen, setIsGoalsModalOpen] = useState(false);
+  const [isSavingsChallengeModalOpen, setIsSavingsChallengeModalOpen] = useState(false);
   const [isDebtsModalOpen, setIsDebtsModalOpen] = useState(false);
   const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
   const [isHabitModalOpen, setIsHabitModalOpen] = useState(false);
@@ -310,6 +312,7 @@ function MainApp() {
       openBudgets: () => setIsBudgetModalOpen(true),
       openRecurring: () => setIsRecurringModalOpen(true),
       openGoals: () => setIsGoalsModalOpen(true),
+      openSavingsChallenge: () => setIsSavingsChallengeModalOpen(true),
       openDebts: () => setIsDebtsModalOpen(true),
       selectSearchResult: (result: SearchResult) => {
         setIsSearchOpen(false);
@@ -426,6 +429,7 @@ function MainApp() {
             onOpenBudgetManager={actions.openBudgets}
             onOpenRecurringManager={actions.openRecurring}
             onOpenGoalsManager={actions.openGoals}
+            onOpenSavingsChallenge={actions.openSavingsChallenge}
             onOpenDebtsManager={actions.openDebts}
             onSelectTransaction={actions.selectTransaction}
           />
@@ -577,6 +581,11 @@ function MainApp() {
           setIsGoalsModalOpen(false);
           setGoalToOpen(null);
         }}
+      />
+
+      <SavingsChallengeManagerModal
+        isOpen={isSavingsChallengeModalOpen}
+        onClose={() => setIsSavingsChallengeModalOpen(false)}
       />
 
       <DebtsManagerModal
