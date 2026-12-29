@@ -148,6 +148,10 @@ function MainApp() {
       case 'money':
         setActiveTab('MONEY');
         break;
+      case 'savings':
+        setActiveTab('MONEY');
+        setIsSavingsChallengeModalOpen(true);
+        break;
       case 'habits':
         setActiveTab('PRODUCTIVITY');
         break;
