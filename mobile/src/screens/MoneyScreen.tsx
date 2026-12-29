@@ -238,11 +238,19 @@ const MoneyScreenImpl: React.FC<MoneyScreenProps> = ({
 
         {activeTab === 'BUDGETS' && (
           <View className="flex flex-col gap-4">
-            <BudgetCard onOpenBudgetManager={onOpenBudgetManager} />
-
+            {/* Grouped so the colour-blocked cards read as two clear sets instead of one
+                long rainbow stack: what you're building up, then what you owe/spend. */}
+            <Text className="text-[11px] font-bold uppercase tracking-wider text-ink-500 dark:text-ink-500 -mb-1">
+              Saving
+            </Text>
             <SavingsGoalsCard onOpenGoalsManager={onOpenGoalsManager} />
 
             <SavingsChallengeCard onOpenChallengeManager={onOpenSavingsChallenge} />
+
+            <Text className="text-[11px] font-bold uppercase tracking-wider text-ink-500 dark:text-ink-500 mt-2 -mb-1">
+              Spending & obligations
+            </Text>
+            <BudgetCard onOpenBudgetManager={onOpenBudgetManager} />
 
             <DebtsCard onOpenDebtsManager={onOpenDebtsManager} />
 

@@ -1,18 +1,25 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Pressable, ScrollView, Alert } from 'react-native';
 import { useDatabaseTables } from '../../context/DatabaseContext';
 import type { TableName } from '../../database/db';
 import { useTheme } from '../../context/ThemeContext';
 import { savingsChallengeRepository } from '../../database/repositories/savingsChallengeRepo';
-import { challengeStats, suggestNextNumber } from '../../services/savingsChallengeService';
+import { challengeStats, suggestNextNumber, challengeStreak, milestoneCrossed } from '../../services/savingsChallengeService';
+import { syncChallengeReminder, cancelChallengeReminder } from '../../services/savingsReminderService';
+import { snackbar } from '../../services/snackbar';
 import { formatCurrency, toMajorUnits } from '../../utils/currency';
+import { getTodayDateString } from '../../utils/date';
 import { Modal } from '../ui/Modal';
 import { Button, buttonIconColor, buttonTextColor } from '../ui/Button';
 import { Input } from '../ui/Input';
+import { DateField } from '../ui/DateField';
 import { AnimatedBar } from '../ui/AnimatedBar';
 import { audioService } from '../../services/audioService';
-import { Scissors, Sliders, Plus, Trophy, Check, Trash2, Archive } from 'lucide-react-native';
+import { Scissors, Sliders, Plus, Trophy, Check, Trash2, Archive, Flame } from 'lucide-react-native';
 import { accent, ink } from '../../utils/theme';
+
+const UNIT_PRESETS = [1, 5, 10, 20];
+const SALARY_PRESETS = [1, 5, 7, 10, 15, 25];
 
 /** Every table this component reads, directly or through the services it calls. */
 const TABLES: TableName[] = ['savingsChallenges', 'settings'];
@@ -21,6 +28,34 @@ interface SavingsChallengeManagerModalProps {
   isOpen: boolean;
   onClose: () => void;
 }
+
+/** A small pill toggle used across the settings form (amount / start / salary presets). */
+const ChoiceChip: React.FC<{ label: string; selected: boolean; onPress: () => void }> = ({
+  label,
+  selected,
+  onPress,
+}) => (
+  <Pressable
+    onPress={onPress}
+    accessibilityRole="button"
+    accessibilityState={{ selected }}
+    className={
+      selected
+        ? 'px-3.5 py-2 rounded-full bg-ink-900 dark:bg-ink-100'
+        : 'px-3.5 py-2 rounded-full bg-ink-100 dark:bg-ink-800 active:bg-ink-200 dark:active:bg-ink-700'
+    }
+  >
+    <Text
+      className={
+        selected
+          ? 'text-xs font-bold text-white dark:text-ink-900'
+          : 'text-xs font-semibold text-ink-700 dark:text-ink-300'
+      }
+    >
+      {label}
+    </Text>
+  </Pressable>
+);
 
 export const SavingsChallengeManagerModal: React.FC<SavingsChallengeManagerModalProps> = ({
   isOpen,
@@ -39,7 +74,13 @@ export const SavingsChallengeManagerModal: React.FC<SavingsChallengeManagerModal
   const [totalStr, setTotalStr] = useState('365');
   const [unitStr, setUnitStr] = useState('1');
   const [salaryStr, setSalaryStr] = useState('');
+  const [startDate, setStartDate] = useState(getTodayDateString());
+  const [reminderOn, setReminderOn] = useState(false);
+  const [reminderTime, setReminderTime] = useState('20:00');
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+
+  const jan1 = `${new Date().getFullYear() + (new Date().getMonth() >= 6 ? 1 : 0)}-01-01`;
 
   // Auto-open the create form when there is no challenge yet.
   useEffect(() => {
@@ -54,6 +95,9 @@ export const SavingsChallengeManagerModal: React.FC<SavingsChallengeManagerModal
     setTotalStr('365');
     setUnitStr('1');
     setSalaryStr('');
+    setStartDate(getTodayDateString());
+    setReminderOn(false);
+    setReminderTime('20:00');
     setError('');
     setIsEditing(true);
   }
@@ -64,14 +108,18 @@ export const SavingsChallengeManagerModal: React.FC<SavingsChallengeManagerModal
     setTotalStr(String(challenge.totalNumbers));
     setUnitStr(String(toMajorUnits(challenge.unitMinor)));
     setSalaryStr(challenge.salaryDay ? String(challenge.salaryDay) : '');
+    setStartDate(challenge.startDate || getTodayDateString());
+    setReminderOn(Boolean(challenge.reminderTime));
+    setReminderTime(challenge.reminderTime || '20:00');
     setError('');
     setIsEditing(true);
   }
 
-  const handleSave = () => {
+  const handleSave = async () => {
     const total = Math.round(Number(totalStr));
     const unit = Number(unitStr);
     const salary = salaryStr.trim() ? Math.round(Number(salaryStr)) : undefined;
+    const wantedTime = reminderOn ? reminderTime : undefined;
 
     if (!total || total < 1 || total > 1000) {
       setError('Enter how many numbers (1–1000)');
@@ -86,26 +134,43 @@ export const SavingsChallengeManagerModal: React.FC<SavingsChallengeManagerModal
       return;
     }
 
+    setSaving(true);
     try {
-      if (challenge) {
-        savingsChallengeRepository.update(challenge.id, {
-          name: name.trim() || challenge.name,
-          totalNumbers: total,
-          unitMinor: Math.max(1, Math.round(unit * 100)),
-          salaryDay: salary,
-        });
-      } else {
-        savingsChallengeRepository.create({
-          name: name.trim() || undefined,
-          totalNumbers: total,
-          unitMajor: unit,
-          salaryDay: salary,
-        });
-      }
+      const target = challenge
+        ? savingsChallengeRepository.update(challenge.id, {
+            name: name.trim() || challenge.name,
+            totalNumbers: total,
+            unitMinor: Math.max(1, Math.round(unit * 100)),
+            salaryDay: salary,
+            startDate,
+            reminderTime: wantedTime,
+          })
+        : savingsChallengeRepository.create({
+            name: name.trim() || undefined,
+            totalNumbers: total,
+            unitMajor: unit,
+            salaryDay: salary,
+            startDate,
+          });
+
+      // Schedule / cancel the daily reminder, then store its id on the challenge.
+      const notifId = await syncChallengeReminder(
+        target.id,
+        wantedTime,
+        challenge?.reminderNotificationId,
+        target.name
+      );
+      savingsChallengeRepository.update(target.id, {
+        reminderTime: wantedTime,
+        reminderNotificationId: notifId,
+      });
+
       audioService.playSuccessTone();
       setIsEditing(false);
     } catch (e: any) {
       setError(e?.message || 'Could not save challenge');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -120,6 +185,7 @@ export const SavingsChallengeManagerModal: React.FC<SavingsChallengeManagerModal
           text: 'Delete',
           style: 'destructive',
           onPress: () => {
+            void cancelChallengeReminder(challenge.reminderNotificationId);
             savingsChallengeRepository.delete(challenge.id);
             audioService.triggerHaptic('light');
             setIsEditing(false);
@@ -164,14 +230,85 @@ export const SavingsChallengeManagerModal: React.FC<SavingsChallengeManagerModal
               />
             </View>
           </View>
-          <Input
-            label="Salary day of month (optional)"
-            keyboardType="number-pad"
-            value={salaryStr}
-            onChangeText={setSalaryStr}
-            placeholder="e.g., 1"
-            helperText="Used only to suggest big numbers just after payday, small ones at month-end."
-          />
+
+          {/* Amount presets — fewer keystrokes than typing. */}
+          <View className="flex-row flex-wrap gap-2 -mt-1">
+            {UNIT_PRESETS.map((v) => (
+              <ChoiceChip
+                key={v}
+                label={`₹${v}`}
+                selected={Number(unitStr) === v}
+                onPress={() => setUnitStr(String(v))}
+              />
+            ))}
+          </View>
+
+          {/* Start date — most people begin on the 1st (or new year). */}
+          <View className="flex-col gap-1.5">
+            <Text className="text-xs font-semibold text-ink-700 dark:text-ink-300">Start date</Text>
+            <View className="flex-row flex-wrap gap-2">
+              <ChoiceChip
+                label="Today"
+                selected={startDate === getTodayDateString()}
+                onPress={() => setStartDate(getTodayDateString())}
+              />
+              <ChoiceChip
+                label={`1 Jan ${jan1.slice(0, 4)}`}
+                selected={startDate === jan1}
+                onPress={() => setStartDate(jan1)}
+              />
+            </View>
+          </View>
+
+          {/* Salary day quick-pick (optional). */}
+          <View className="flex-col gap-1.5">
+            <Text className="text-xs font-semibold text-ink-700 dark:text-ink-300">Salary day (optional)</Text>
+            <View className="flex-row flex-wrap gap-2">
+              <ChoiceChip label="None" selected={!salaryStr} onPress={() => setSalaryStr('')} />
+              {SALARY_PRESETS.map((d) => (
+                <ChoiceChip
+                  key={d}
+                  label={String(d)}
+                  selected={salaryStr === String(d)}
+                  onPress={() => setSalaryStr(String(d))}
+                />
+              ))}
+              <ChoiceChip label="Last" selected={salaryStr === '31'} onPress={() => setSalaryStr('31')} />
+            </View>
+            <Text className="text-[11px] text-ink-600 dark:text-ink-400">
+              Suggests big numbers just after payday, small ones at month-end.
+            </Text>
+          </View>
+
+          {/* Daily reminder */}
+          <View className="flex-col gap-2">
+            <Pressable
+              onPress={() => setReminderOn((v) => !v)}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: reminderOn }}
+              className="flex-row items-center justify-between p-3 rounded-2xl bg-ink-50 dark:bg-ink-800/50 border border-ink-200/70 dark:border-ink-800"
+            >
+              <View className="flex-row items-center gap-2 flex-1 pr-2">
+                <Flame size={16} color={reminderOn ? accent.blue.base : ink[500]} />
+                <View className="flex-1">
+                  <Text className="text-sm font-semibold text-ink-900 dark:text-ink-100">Daily reminder</Text>
+                  <Text className="text-[11px] text-ink-600 dark:text-ink-400">Nudge to cut today's number</Text>
+                </View>
+              </View>
+              <View
+                className="w-11 h-6 rounded-full p-0.5"
+                style={{
+                  backgroundColor: reminderOn ? accent.blue.base : isDark ? ink[700] : ink[200],
+                  alignItems: reminderOn ? 'flex-end' : 'flex-start',
+                }}
+              >
+                <View className="w-5 h-5 rounded-full bg-white" />
+              </View>
+            </Pressable>
+            {reminderOn && (
+              <DateField mode="time" label="Reminder time" value={reminderTime} onChange={setReminderTime} />
+            )}
+          </View>
 
           {error ? <Text className="text-xs text-rose-500 font-semibold">{error}</Text> : null}
 
@@ -181,6 +318,7 @@ export const SavingsChallengeManagerModal: React.FC<SavingsChallengeManagerModal
                 <>
                   <Pressable
                     onPress={() => {
+                      void cancelChallengeReminder(challenge.reminderNotificationId);
                       savingsChallengeRepository.setArchived(challenge.id, true);
                       audioService.triggerHaptic('light');
                       setIsEditing(false);
@@ -206,9 +344,9 @@ export const SavingsChallengeManagerModal: React.FC<SavingsChallengeManagerModal
                   <Text className={buttonTextColor.ghost}>Back</Text>
                 </Button>
               ) : null}
-              <Button variant="primary" onPress={handleSave}>
+              <Button variant="primary" onPress={handleSave} disabled={saving}>
                 <Text className={buttonTextColor.primary}>
-                  {challenge ? 'Save Changes' : 'Start Challenge'}
+                  {saving ? 'Saving…' : challenge ? 'Save Changes' : 'Start Challenge'}
                 </Text>
               </Button>
             </View>
@@ -261,22 +399,44 @@ const ChallengeBoard: React.FC<{
     [challenge?.totalNumbers]
   );
 
+  // A stable tap handler (via a ref to the latest logic) so each memoised tile keeps its
+  // reference across a cut — only the two tiles whose state changed re-render, not all 365.
+  const toggleRef = useRef<(n: number) => void>(() => {});
+  const onTile = useCallback((n: number) => toggleRef.current(n), []);
+
   if (!challenge) return null;
 
   const stats = challengeStats(challenge);
   const suggestion = suggestNextNumber(challenge);
+  const streak = challengeStreak(challenge);
   const done = stats.remainingCount === 0;
 
   const toggle = (n: number) => {
     if (cutSet.has(n)) {
       savingsChallengeRepository.uncut(challenge.id, n);
       audioService.playSoftClick();
+      return;
+    }
+    const before = stats.percent;
+    const newSaved = stats.savedMinor + n * challenge.unitMinor;
+    const after = stats.grandTotalMinor > 0 ? (newSaved / stats.grandTotalMinor) * 100 : 0;
+
+    savingsChallengeRepository.cut(challenge.id, n);
+    audioService.playSuccessTone();
+
+    const milestone = milestoneCrossed(before, after);
+    if (milestone != null) {
+      audioService.triggerHaptic('success');
+      snackbar.show(
+        milestone >= 100
+          ? '🏆 Challenge complete — every number cut!'
+          : `🎉 ${milestone}% there · ${formatCurrency(newSaved, currency)} saved`
+      );
     } else {
-      savingsChallengeRepository.cut(challenge.id, n);
-      audioService.playSuccessTone();
       audioService.triggerHaptic('light');
     }
   };
+  toggleRef.current = toggle;
 
   const cutBg = accent.blue.base;
   const tileNeutral = isDark ? ink[800] : ink[100];
@@ -297,9 +457,17 @@ const ChallengeBoard: React.FC<{
             <Text className="font-mono text-[11px] text-ink-600 dark:text-ink-400">
               of {formatCurrency(stats.grandTotalMinor, currency)}
             </Text>
-            <Text className="text-[11px] text-ink-600 dark:text-ink-400 mt-0.5">
-              {stats.cutCount} / {stats.totalCount} cut
-            </Text>
+            <View className="flex-row items-center gap-2 mt-0.5">
+              {streak > 0 && (
+                <View className="flex-row items-center gap-0.5">
+                  <Flame size={11} color={accent.orange.base} />
+                  <Text className="text-[11px] font-bold text-ink-900 dark:text-ink-100">{streak}d</Text>
+                </View>
+              )}
+              <Text className="text-[11px] text-ink-600 dark:text-ink-400">
+                {stats.cutCount} / {stats.totalCount} cut
+              </Text>
+            </View>
           </View>
         </View>
         <AnimatedBar
@@ -348,36 +516,64 @@ const ChallengeBoard: React.FC<{
       {/* The sheet of numbers */}
       <ScrollView style={{ maxHeight: 340 }} showsVerticalScrollIndicator={false}>
         <View className="flex-row flex-wrap" style={{ gap: 6 }}>
-          {numbers.map((n) => {
-            const isCut = cutSet.has(n);
-            const isSuggested = !isCut && suggestion?.number === n;
-            return (
-              <Pressable
-                key={n}
-                onPress={() => toggle(n)}
-                accessibilityRole="button"
-                accessibilityLabel={`Number ${n}${isCut ? ', cut' : ''}`}
-                style={{
-                  width: 42,
-                  height: 38,
-                  borderRadius: 10,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  backgroundColor: isCut ? cutBg : tileNeutral,
-                  borderWidth: isSuggested ? 2 : 0,
-                  borderColor: isSuggested ? accent.blue.base : 'transparent',
-                }}
-              >
-                {isCut ? (
-                  <Check size={16} color="#FFFFFF" />
-                ) : (
-                  <Text style={{ fontSize: 12, fontWeight: '600', color: tileText }}>{n}</Text>
-                )}
-              </Pressable>
-            );
-          })}
+          {numbers.map((n) => (
+            <GridTile
+              key={n}
+              n={n}
+              isCut={cutSet.has(n)}
+              isSuggested={!cutSet.has(n) && suggestion?.number === n}
+              cutBg={cutBg}
+              tileNeutral={tileNeutral}
+              tileText={tileText}
+              onToggle={onTile}
+            />
+          ))}
         </View>
       </ScrollView>
     </View>
   );
 };
+
+/** One number cell. Memoised so a single cut re-renders only the tiles that changed,
+ *  not all 365 — the tap handler (`onToggle`) is referentially stable from the board. */
+const GridTile = React.memo(function GridTile({
+  n,
+  isCut,
+  isSuggested,
+  cutBg,
+  tileNeutral,
+  tileText,
+  onToggle,
+}: {
+  n: number;
+  isCut: boolean;
+  isSuggested: boolean;
+  cutBg: string;
+  tileNeutral: string;
+  tileText: string;
+  onToggle: (n: number) => void;
+}) {
+  return (
+    <Pressable
+      onPress={() => onToggle(n)}
+      accessibilityRole="button"
+      accessibilityLabel={`Number ${n}${isCut ? ', cut' : ''}`}
+      style={{
+        width: 42,
+        height: 38,
+        borderRadius: 10,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: isCut ? cutBg : tileNeutral,
+        borderWidth: isSuggested ? 2 : 0,
+        borderColor: isSuggested ? accent.blue.base : 'transparent',
+      }}
+    >
+      {isCut ? (
+        <Check size={16} color="#FFFFFF" />
+      ) : (
+        <Text style={{ fontSize: 12, fontWeight: '600', color: tileText }}>{n}</Text>
+      )}
+    </Pressable>
+  );
+});

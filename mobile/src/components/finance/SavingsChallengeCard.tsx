@@ -3,12 +3,13 @@ import { View, Text, Pressable, useColorScheme } from 'react-native';
 import { useDatabaseTables } from '../../context/DatabaseContext';
 import type { TableName } from '../../database/db';
 import { savingsChallengeRepository } from '../../database/repositories/savingsChallengeRepo';
-import { challengeStats, suggestNextNumber } from '../../services/savingsChallengeService';
+import { challengeStats, suggestNextNumber, challengeStreak, milestoneCrossed } from '../../services/savingsChallengeService';
 import { formatCurrency } from '../../utils/currency';
+import { snackbar } from '../../services/snackbar';
 import { AnimatedBar } from '../ui/AnimatedBar';
 import { Button, buttonTextColor } from '../ui/Button';
 import { audioService } from '../../services/audioService';
-import { Scissors, Sliders, Plus, Trophy } from 'lucide-react-native';
+import { Scissors, Sliders, Plus, Trophy, Flame } from 'lucide-react-native';
 import { accent, ink } from '../../utils/theme';
 
 /** Every table this component reads, directly or through the services it calls. */
@@ -63,13 +64,29 @@ export const SavingsChallengeCard: React.FC<SavingsChallengeCardProps> = ({
 
   const stats = challengeStats(challenge);
   const suggestion = suggestNextNumber(challenge);
+  const streak = challengeStreak(challenge);
   const done = stats.remainingCount === 0;
 
   const handleCutToday = () => {
     if (!suggestion) return;
+    const before = stats.percent;
+    const newSaved = stats.savedMinor + suggestion.amountMinor;
+    const after = stats.grandTotalMinor > 0 ? (newSaved / stats.grandTotalMinor) * 100 : 0;
+
     savingsChallengeRepository.cut(challenge.id, suggestion.number);
     audioService.playSuccessTone();
-    audioService.triggerHaptic('light');
+
+    const milestone = milestoneCrossed(before, after);
+    if (milestone != null) {
+      audioService.triggerHaptic('success');
+      snackbar.show(
+        milestone >= 100
+          ? '🏆 Challenge complete — every number cut!'
+          : `🎉 ${milestone}% there · ${formatCurrency(newSaved, currency)} saved`
+      );
+    } else {
+      audioService.triggerHaptic('light');
+    }
   };
 
   return (
@@ -113,9 +130,19 @@ export const SavingsChallengeCard: React.FC<SavingsChallengeCardProps> = ({
       />
 
       <View className="flex-row items-center justify-between">
-        <Text className="text-[11px] font-medium" style={{ color: mutedText }}>
-          {stats.cutCount} / {stats.totalCount} cut
-        </Text>
+        <View className="flex-row items-center gap-2">
+          <Text className="text-[11px] font-medium" style={{ color: mutedText }}>
+            {stats.cutCount} / {stats.totalCount} cut
+          </Text>
+          {streak > 0 && (
+            <View className="flex-row items-center gap-0.5">
+              <Flame size={11} color={accent.orange.base} />
+              <Text className="text-[11px] font-bold" style={{ color: primaryText }}>
+                {streak}
+              </Text>
+            </View>
+          )}
+        </View>
         <Text className="text-[11px] font-medium" style={{ color: mutedText }}>
           {formatCurrency(stats.remainingMinor, currency)} to go
         </Text>

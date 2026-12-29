@@ -18,7 +18,7 @@ const CURRENCIES = [
   { code: 'USD', label: '$ Dollar' },
   { code: 'EUR', label: '€ Euro' },
   { code: 'GBP', label: '£ Pound' },
-  { code: 'AED', label: 'AED' },
+  { code: 'AED', label: 'د.إ Dirham' },
   { code: 'JPY', label: '¥ Yen' },
 ];
 
