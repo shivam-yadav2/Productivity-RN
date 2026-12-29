@@ -411,6 +411,7 @@ function MainApp() {
             onStartFocus={actions.startFocus}
             onEditHabit={actions.editHabit}
             onOpenGuide={actions.openGuide}
+            onOpenSavingsChallenge={actions.openSavingsChallenge}
           />
           </RenderCounter>
           </ScreenBoot>

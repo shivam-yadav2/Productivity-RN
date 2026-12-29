@@ -149,9 +149,21 @@ sheet of numbers 1..N where one number is "cut" each day and that amount set asi
   only the comfort of the cash flow — same "injectable now, no React" discipline as
   `insightsService`.
 - Lives in Money → Budgets as a Tier-2 **blue** color-block (blue is the one accent the
-  other Budgets cards don't use). Normal participant in backup/restore/reset — the new
-  `savingsChallenges` table was added to all registration points (`DatabaseTables`,
-  `getEmptyDatabase`, `cloneTables`, `BackupData`/`exportFullBackup`/`restoreFromBackup`).
+  other Budgets cards don't use), under a "Saving" section header (Budgets regrouped into
+  "Saving" vs "Spending & obligations"). Also surfaced on **Home** (`SavingsChallengeHomeTile`),
+  since a once-a-day action belongs where the user lands, and as a home-screen widget.
+  Normal participant in backup/restore/reset — the new `savingsChallenges` table was added
+  to all registration points (`DatabaseTables`, `getEmptyDatabase`, `cloneTables`,
+  `BackupData`/`exportFullBackup`/`restoreFromBackup`).
+- **Engagement helpers are pure and tested** (`challengeStreak`, `milestoneCrossed`,
+  `monthlySavedMinor`, injectable `now`): a grace-period daily streak (alive from
+  yesterday until today is actually missed), 25/50/75/100% milestone toasts fired once per
+  threshold on the cut that crosses it (`snackbar.show` + success haptic), and a
+  "+₹ this month" line. An **optional daily reminder** (`reminderTime` on the challenge,
+  `savingsReminderService.syncChallengeReminder`) schedules a `scheduleDaily` notification
+  like habit reminders — same can't-check-if-already-done limitation — cancelled on
+  archive/delete. The 365-tile grid memoises each cell (`GridTile`) behind a stable
+  `onToggle`, so one cut re-renders two tiles, not all 365.
 
 ## Transaction entry (TransactionSheet)
 
