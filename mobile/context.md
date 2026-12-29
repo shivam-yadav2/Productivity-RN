@@ -129,6 +129,30 @@ item and a savings pot differ only by `kind`, plus optional `note`/`link` and a 
 checklist. The steps are the point: a goal that only tracks a balance gives you nothing to
 act on between paydays.
 
+## Savings challenge
+
+The "365-day" challenge (`types/savings.ts`, `savingsChallengeRepo.ts`,
+`savingsChallengeService.ts`, `SavingsChallengeCard`/`SavingsChallengeManagerModal`): a
+sheet of numbers 1..N where one number is "cut" each day and that amount set aside.
+
+- **Cuts live on the challenge** (`cuts: Record<string,string>`, number-as-key → ISO
+  timestamp), not a table of their own — a cut has no meaning without its challenge,
+  exactly like a transaction's split. The grid toggles a key in that map; stats derive
+  from it, nothing is stored per-number.
+- **Money is `unitMinor` per point** (integer minor units, default ₹1/point), so cutting
+  number N saves `N * unitMinor`. The yearly total is the triangular number — 365 at
+  ₹1 = ₹66,795 — and is fixed regardless of cut order; order only changes *when* cash
+  goes out, never how much.
+- **The suggestion is pure and tested** (`suggestNextNumber`, injectable `now`,
+  `savingsChallenge.test.ts`): biggest remaining number just after payday (`salaryDay`),
+  smallest in the last 5 days of the month, median otherwise. It never changes the total,
+  only the comfort of the cash flow — same "injectable now, no React" discipline as
+  `insightsService`.
+- Lives in Money → Budgets as a Tier-2 **blue** color-block (blue is the one accent the
+  other Budgets cards don't use). Normal participant in backup/restore/reset — the new
+  `savingsChallenges` table was added to all registration points (`DatabaseTables`,
+  `getEmptyDatabase`, `cloneTables`, `BackupData`/`exportFullBackup`/`restoreFromBackup`).
+
 ## Transaction entry (TransactionSheet)
 
 Expense and income both render `TransactionSheet` — a **full-screen** form with a fixed
@@ -185,7 +209,7 @@ Supporting pieces:
 - **Money** (`MoneyScreen`, 3 segments via `SegmentedControl`; Expense / Income / Transfer are an inline row under the account strip, not a second floating bar):
   - *Ledger* — searchable/filterable transaction list (`TransactionList`), expense/income/transfer forms.
   - *Analytics* — `FinanceAnalyticsView`, period-based spend breakdown.
-  - *Budgets & Rules* — stacked cards: `BudgetCard`, "Scheduled & Subscriptions" (→ `RecurringManagerModal`, now with per-rule reminder toggle + days-before, scheduling real notifications), `SavingsGoalsCard` (→ `GoalsManagerModal`), `DebtsCard` (→ `DebtsManagerModal`). Goals/debts are manual trackers (contributions/payments are hand-entered, not tied to real transactions — avoids double-accounting).
+  - *Budgets & Rules* — stacked cards: `BudgetCard`, "Scheduled & Subscriptions" (→ `RecurringManagerModal`, now with per-rule reminder toggle + days-before, scheduling real notifications), `SavingsGoalsCard` (→ `GoalsManagerModal`), `SavingsChallengeCard` (→ `SavingsChallengeManagerModal`), `DebtsCard` (→ `DebtsManagerModal`). Goals/debts are manual trackers (contributions/payments are hand-entered, not tied to real transactions — avoids double-accounting).
 - **Planner** (`ProductivityScreen`, shown as "Planner"; 4 segments): Tasks, Habits, Notes, Reminders. **Focus is deliberately not a segment** — the other four are lists of things, Focus is an activity you enter, and as a peer tab it both crowded the control and made the timer feel like a page rather than a mode. It opens full-screen from `FocusEntryButton` in the header (or from a task's "Start focus"), owned by `App.tsx` as `FocusOverlay` so it is reachable from anywhere.
   - Closing the focus screen does **not** end the session. The countdown lives in `focusSession.ts`, a module-level store outside React, because `FocusTimer` is now mounted and unmounted freely; without it, dismissing the screen to glance at a task would silently abandon the run. `FocusEntryButton` shows the live remaining time and is the only on-screen sign a session is active once the overlay is closed — it sets up a 1s interval only while something is actually running.
 - **Documents** — its own bottom tab. Pick any file → copied into permanent app storage (`expo-file-system`'s `Paths.document`, not cache) → view/share via the OS share sheet → rename (display name only, not the file) → delete (removes the file, not just the metadata). Deliberately **excluded** from JSON backup/restore and from Settings' "Reset Data" — see "Data storage" below.

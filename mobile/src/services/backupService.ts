@@ -42,6 +42,7 @@ export const backupService = {
         habitLogs: Object.values(db.habitLogs),
         focusSessions: Object.values(db.focusSessions),
         savingsGoals: Object.values(db.savingsGoals),
+        savingsChallenges: Object.values(db.savingsChallenges),
         debts: Object.values(db.debts),
         notes: Object.values(db.notes),
         reminders: Object.values(db.reminders),

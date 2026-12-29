@@ -25,6 +25,7 @@ import {
   BackupData,
   AppDocument,
   SavingsGoal,
+  SavingsChallenge,
   Debt,
   Note,
   WidgetConfig,
@@ -71,6 +72,7 @@ export interface DatabaseTables {
   reminders: Record<string, Reminder>;
   routines: Record<string, Routine>;
   savingsGoals: Record<string, SavingsGoal>;
+  savingsChallenges: Record<string, SavingsChallenge>;
   debts: Record<string, Debt>;
   notes: Record<string, Note>;
   settings: AppSettings;
@@ -158,6 +160,7 @@ class DatabaseEngine {
       reminders: {},
       routines: {},
       savingsGoals: {},
+      savingsChallenges: {},
       debts: {},
       notes: {},
       settings: { ...DEFAULT_SETTINGS },
@@ -639,6 +642,7 @@ class DatabaseEngine {
       db.habitLogs = {};
       db.focusSessions = {};
       db.savingsGoals = {};
+      db.savingsChallenges = {};
       db.debts = {};
       db.notes = {};
       // Cleared as well as repopulated: leaving these behind would mix reminders from the
@@ -657,6 +661,9 @@ class DatabaseEngine {
       (backup.data.habitLogs || []).forEach((hl) => (db.habitLogs[hl.id] = hl));
       (backup.data.focusSessions || []).forEach((f) => (db.focusSessions[f.id] = f));
       (backup.data.savingsGoals || []).forEach((g) => (db.savingsGoals[g.id] = g));
+      (backup.data.savingsChallenges || []).forEach(
+        (c: SavingsChallenge) => (db.savingsChallenges[c.id] = c)
+      );
       (backup.data.debts || []).forEach((d) => (db.debts[d.id] = d));
       (backup.data.notes || []).forEach((n) => (db.notes[n.id] = n));
       // `notificationIds` are handles belonging to the OS on the device that made the

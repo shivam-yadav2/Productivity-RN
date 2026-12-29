@@ -3,6 +3,7 @@ export * from './productivity';
 export * from './settings';
 export * from './documents';
 export * from './goals';
+export * from './savings';
 export * from './debts';
 export * from './notes';
 export * from './widgets';

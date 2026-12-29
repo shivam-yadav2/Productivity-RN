@@ -19,6 +19,7 @@ import { TransactionList } from '../components/finance/TransactionList';
 import { FinanceAnalyticsView } from '../components/finance/FinanceAnalyticsView';
 import { BudgetCard } from '../components/finance/BudgetCard';
 import { SavingsGoalsCard } from '../components/finance/SavingsGoalsCard';
+import { SavingsChallengeCard } from '../components/finance/SavingsChallengeCard';
 import { DebtsCard } from '../components/finance/DebtsCard';
 import { OwedToYouCard } from '../components/finance/OwedToYouCard';
 import { IconHelper } from '../components/ui/IconHelper';
@@ -42,6 +43,7 @@ interface MoneyScreenProps {
   onOpenBudgetManager: () => void;
   onOpenRecurringManager: () => void;
   onOpenGoalsManager: () => void;
+  onOpenSavingsChallenge: () => void;
   onOpenDebtsManager: () => void;
   onSelectTransaction: (tx: Transaction) => void;
 }
@@ -55,6 +57,7 @@ const MoneyScreenImpl: React.FC<MoneyScreenProps> = ({
   onOpenBudgetManager,
   onOpenRecurringManager,
   onOpenGoalsManager,
+  onOpenSavingsChallenge,
   onOpenDebtsManager,
   onSelectTransaction,
 }) => {
@@ -238,6 +241,8 @@ const MoneyScreenImpl: React.FC<MoneyScreenProps> = ({
             <BudgetCard onOpenBudgetManager={onOpenBudgetManager} />
 
             <SavingsGoalsCard onOpenGoalsManager={onOpenGoalsManager} />
+
+            <SavingsChallengeCard onOpenChallengeManager={onOpenSavingsChallenge} />
 
             <DebtsCard onOpenDebtsManager={onOpenDebtsManager} />
 

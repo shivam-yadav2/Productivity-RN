@@ -47,6 +47,7 @@ export interface BackupData {
     habitLogs: any[];
     focusSessions: any[];
     savingsGoals: any[];
+    savingsChallenges: any[];
     debts: any[];
     notes: any[];
     reminders: any[];
